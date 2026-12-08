@@ -126,7 +126,7 @@ func (TextPlan) Doc() BlockDoc {
 		Args: []ArgDoc{
 			{Name: "addresses", Type: "csv", Default: "(all resources in report)", Description: "Restrict to these resource addresses; empty renders every address with a text block."},
 			{Name: "fence", Type: "string", Default: "(from ctx.Output.CodeFormat)", Description: "Override code fence language: `diff`, `hcl`, `terraform`, or any other for plain."},
-			{Name: "collapse", Type: "bool", Default: "(from output.collapse_unchanged)", Description: "Fold runs of unchanged context lines into a `# ... (N unchanged lines hidden)` marker. Resource marker lines are always kept. Collapsing happens before the budget is charged, so it stretches `step_summary_max_kb`."},
+			{Name: "collapse", Type: "bool", Default: "(from output.collapse_unchanged)", Description: "Fold runs of unchanged context lines into a `# ... (N unchanged lines hidden)` marker. Resource marker lines and `# (moved from …)` / `# (imported from …)` notes are always kept. Collapsing happens before the budget is charged, so it stretches `step_summary_max_kb`."},
 			{Name: "context", Type: "int", Default: "(from output.unchanged_context, 1)", Description: "Unchanged lines kept either side of every changed line when `collapse` is on. `0` keeps only the changed lines and the resource marker."},
 		},
 	}
