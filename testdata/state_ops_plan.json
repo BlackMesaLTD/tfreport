@@ -1,0 +1,307 @@
+{
+  "format_version": "1.2",
+  "terraform_version": "1.9.5",
+  "planned_values": {},
+  "resource_changes": [
+    {
+      "address": "module.network.azurerm_resource_group.main",
+      "module_address": "module.network",
+      "mode": "managed",
+      "type": "azurerm_resource_group",
+      "name": "main",
+      "provider_name": "registry.terraform.io/hashicorp/azurerm",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "before": {
+          "name": "rg-net",
+          "location": "uksouth"
+        },
+        "after": {
+          "name": "rg-net",
+          "location": "uksouth"
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {}
+      }
+    },
+    {
+      "address": "module.network.azurerm_subnet.app",
+      "previous_address": "module.network.azurerm_subnet.application",
+      "module_address": "module.network",
+      "mode": "managed",
+      "type": "azurerm_subnet",
+      "name": "app",
+      "provider_name": "registry.terraform.io/hashicorp/azurerm",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "before": {
+          "name": "snet-app"
+        },
+        "after": {
+          "name": "snet-app"
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {}
+      }
+    },
+    {
+      "address": "module.network.azurerm_subnet.legacy",
+      "module_address": "module.network",
+      "mode": "managed",
+      "type": "azurerm_subnet",
+      "name": "legacy",
+      "provider_name": "registry.terraform.io/hashicorp/azurerm",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "before": {
+          "name": "snet-legacy"
+        },
+        "after": {
+          "name": "snet-legacy"
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {},
+        "importing": {
+          "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-net/providers/Microsoft.Network/virtualNetworks/vnet-hub/subnets/snet-legacy"
+        }
+      }
+    },
+    {
+      "address": "module.network.azurerm_route_table.handover",
+      "module_address": "module.network",
+      "mode": "managed",
+      "type": "azurerm_route_table",
+      "name": "handover",
+      "provider_name": "registry.terraform.io/hashicorp/azurerm",
+      "change": {
+        "actions": [
+          "forget"
+        ],
+        "before": {
+          "name": "rt-handover",
+          "route": []
+        },
+        "after": null,
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {}
+      }
+    },
+    {
+      "address": "module.network.azurerm_network_security_group.app",
+      "previous_address": "module.network.azurerm_network_security_group.application",
+      "module_address": "module.network",
+      "mode": "managed",
+      "type": "azurerm_network_security_group",
+      "name": "app",
+      "provider_name": "registry.terraform.io/hashicorp/azurerm",
+      "change": {
+        "actions": [
+          "update"
+        ],
+        "before": {
+          "name": "nsg-app",
+          "tags": {}
+        },
+        "after": {
+          "name": "nsg-app",
+          "tags": {
+            "owner": "network"
+          }
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {}
+      }
+    },
+    {
+      "address": "module.network.azurerm_virtual_network.hub",
+      "module_address": "module.network",
+      "mode": "managed",
+      "type": "azurerm_virtual_network",
+      "name": "hub",
+      "provider_name": "registry.terraform.io/hashicorp/azurerm",
+      "change": {
+        "actions": [
+          "update"
+        ],
+        "before": {
+          "name": "vnet-hub",
+          "tags": {}
+        },
+        "after": {
+          "name": "vnet-hub",
+          "tags": {
+            "env": "prod"
+          }
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {},
+        "importing": {
+          "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-net/providers/Microsoft.Network/virtualNetworks/vnet-hub"
+        }
+      }
+    },
+    {
+      "address": "module.network.azurerm_subnet.shared",
+      "previous_address": "module.network.azurerm_subnet.common",
+      "module_address": "module.network",
+      "mode": "managed",
+      "type": "azurerm_subnet",
+      "name": "shared",
+      "provider_name": "registry.terraform.io/hashicorp/azurerm",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "before": {
+          "name": "snet-shared"
+        },
+        "after": {
+          "name": "snet-shared"
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {},
+        "importing": {
+          "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-net/providers/Microsoft.Network/virtualNetworks/vnet-hub/subnets/snet-shared"
+        }
+      }
+    },
+    {
+      "address": "module.spoke[\"app\"].azurerm_virtual_network.this",
+      "previous_address": "module.spoke_old.azurerm_virtual_network.this",
+      "module_address": "module.spoke[\"app\"]",
+      "mode": "managed",
+      "type": "azurerm_virtual_network",
+      "name": "this",
+      "provider_name": "registry.terraform.io/hashicorp/azurerm",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "before": {
+          "name": "vnet-app"
+        },
+        "after": {
+          "name": "vnet-app"
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {}
+      }
+    },
+    {
+      "address": "module.spoke[\"app\"].azurerm_subnet.this",
+      "previous_address": "module.spoke_old.azurerm_subnet.this",
+      "module_address": "module.spoke[\"app\"]",
+      "mode": "managed",
+      "type": "azurerm_subnet",
+      "name": "this",
+      "provider_name": "registry.terraform.io/hashicorp/azurerm",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "before": {
+          "name": "snet-spoke"
+        },
+        "after": {
+          "name": "snet-spoke"
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {}
+      }
+    },
+    {
+      "address": "data.azurerm_client_config.current",
+      "mode": "data",
+      "type": "azurerm_client_config",
+      "name": "current",
+      "provider_name": "registry.terraform.io/hashicorp/azurerm",
+      "change": {
+        "actions": [
+          "read"
+        ],
+        "before": null,
+        "after": {
+          "tenant_id": "t"
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {}
+      }
+    },
+    {
+      "address": "module.network.azurerm_public_ip.edge",
+      "module_address": "module.network",
+      "mode": "managed",
+      "type": "azurerm_public_ip",
+      "name": "edge",
+      "provider_name": "registry.terraform.io/hashicorp/azurerm",
+      "change": {
+        "actions": [
+          "create",
+          "forget"
+        ],
+        "before": null,
+        "after": {
+          "name": "pip-edge"
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {}
+      }
+    },
+    {
+      "address": "module.network.azurerm_subnet.identity",
+      "module_address": "module.network",
+      "mode": "managed",
+      "type": "azurerm_subnet",
+      "name": "identity",
+      "provider_name": "registry.terraform.io/hashicorp/azurerm",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "before": {
+          "name": "snet-identity"
+        },
+        "after": {
+          "name": "snet-identity"
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {},
+        "importing": {
+          "identity": {
+            "name": "snet-identity"
+          }
+        }
+      }
+    }
+  ],
+  "configuration": {
+    "root_module": {
+      "module_calls": {
+        "network": {
+          "source": "./modules/network"
+        },
+        "spoke": {
+          "source": "./modules/spoke"
+        }
+      }
+    }
+  }
+}

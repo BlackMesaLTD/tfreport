@@ -36,7 +36,9 @@ func GroupByModule(changes []ResourceChange) []ModuleGroup {
 
 	groups := make([]ModuleGroup, 0, len(order))
 	for _, path := range order {
-		groups = append(groups, *groupMap[path])
+		g := groupMap[path]
+		g.StateOpCounts = CountStateOps(g.Changes)
+		groups = append(groups, *g)
 	}
 
 	return groups

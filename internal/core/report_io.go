@@ -2,9 +2,20 @@ package core
 
 import "encoding/json"
 
+// ReportSchemaVersion is the report JSON schema this build writes.
+//
+//	1 — no schema_version field (tfreport ≤ v0.4.x)
+//	2 — adds per-resource actions / previous_address / import_id and the
+//	    "forget" action
+//
+// A report with a higher version was written by a newer tfreport and may
+// carry actions this build doesn't understand; callers should warn.
+const ReportSchemaVersion = 2
+
 // reportJSON is the complete serializable form of a Report.
 // This is the canonical tfreport interchange format.
 type reportJSON struct {
+	SchemaVersion  int               `json:"schema_version,omitempty"`
 	Label          string            `json:"label,omitempty"`
 	ModuleGroups   []moduleGroupJSON `json:"module_groups"`
 	KeyChanges     []keyChangeJSON   `json:"key_changes,omitempty"`
@@ -39,6 +50,9 @@ type resourceJSON struct {
 	Action            string            `json:"action"`
 	Impact            string            `json:"impact"`
 	IsImport          bool              `json:"is_import,omitempty"`
+	ImportID          string            `json:"import_id,omitempty"`
+	PreviousAddress   string            `json:"previous_address,omitempty"`
+	Actions           []string          `json:"actions,omitempty"`
 	ReplacePaths      []string          `json:"replace_paths,omitempty"`
 	DisplayLabel      string            `json:"display_label,omitempty"`
 	ChangedAttributes []changedAttrJSON `json:"changed_attributes,omitempty"`
@@ -54,6 +68,7 @@ type changedAttrJSON struct {
 // MarshalReport serializes a Report to JSON.
 func MarshalReport(r *Report) ([]byte, error) {
 	jr := reportJSON{
+		SchemaVersion:  ReportSchemaVersion,
 		Label:          r.Label,
 		TotalResources: r.TotalResources,
 		ActionCounts:   stringifyActionCounts(r.ActionCounts),
@@ -91,7 +106,12 @@ func UnmarshalReport(data []byte) (*Report, error) {
 		return nil, err
 	}
 
+	schema := jr.SchemaVersion
+	if schema == 0 {
+		schema = 1 // pre-versioning export
+	}
 	r := &Report{
+		SchemaVersion:  schema,
 		Label:          jr.Label,
 		TotalResources: jr.TotalResources,
 		ActionCounts:   parseActionCounts(jr.ActionCounts),
@@ -124,6 +144,9 @@ func UnmarshalReport(data []byte) (*Report, error) {
 		r.ModuleGroups[i] = mg
 	}
 
+	// State-op counts are derived, never trusted from the wire, so older
+	// exports count imports / moves / forgets correctly.
+	RefreshStateOpCounts(r)
 	return r, nil
 }
 
@@ -139,6 +162,10 @@ func marshalResource(rc ResourceChange) resourceJSON {
 		ReplacePaths: rc.ReplacePaths,
 		DisplayLabel: rc.DisplayLabel,
 		Preserved:    rc.Preserved,
+
+		ImportID:        rc.ImportID,
+		PreviousAddress: rc.PreviousAddress,
+		Actions:         rc.RawActions,
 	}
 	for _, attr := range rc.ChangedAttributes {
 		jr.ChangedAttributes = append(jr.ChangedAttributes, changedAttrJSON{
@@ -162,6 +189,10 @@ func unmarshalResource(jr resourceJSON) ResourceChange {
 		ReplacePaths: jr.ReplacePaths,
 		DisplayLabel: jr.DisplayLabel,
 		Preserved:    jr.Preserved,
+
+		ImportID:        jr.ImportID,
+		PreviousAddress: jr.PreviousAddress,
+		RawActions:      jr.Actions,
 	}
 	for _, ja := range jr.ChangedAttributes {
 		rc.ChangedAttributes = append(rc.ChangedAttributes, ChangedAttribute{

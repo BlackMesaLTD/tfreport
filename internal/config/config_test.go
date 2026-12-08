@@ -213,6 +213,17 @@ func TestImpactOverrides(t *testing.T) {
 	}
 }
 
+func TestImpactOverrides_Forget(t *testing.T) {
+	cfg := Config{ImpactDefaults: map[string]string{"forget": "high", "no-op": "high", "bogus": "low"}}
+	overrides := cfg.ImpactOverrides()
+	if overrides[core.ActionForget] != core.ImpactHigh {
+		t.Errorf("forget = %q, want high", overrides[core.ActionForget])
+	}
+	if len(overrides) != 1 {
+		t.Errorf("overrides = %v, want only forget (no-op and unknown keys ignored)", overrides)
+	}
+}
+
 func TestModuleDescription(t *testing.T) {
 	cfg := Config{
 		Modules: map[string]ModuleConfig{

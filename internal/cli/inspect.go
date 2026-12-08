@@ -174,6 +174,7 @@ func loadInspectReport(cfg config.Config, configPath string, args []string, noCa
 		if err != nil {
 			return nil, fmt.Errorf("parsing report %s: %w", jsonPath, err)
 		}
+		warnNewerSchema(os.Stderr, jsonPath, report)
 	case "plan":
 		report, err = buildReportFromBytes(cfg, data, textPath, true, nil)
 		if err != nil {

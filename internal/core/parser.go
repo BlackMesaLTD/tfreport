@@ -32,6 +32,9 @@ func ParsePlan(data []byte) ([]ResourceChange, error) {
 			Action:          action,
 			Impact:          defaultImpact(action),
 			IsImport:        rc.Change.Importing != nil,
+			ImportID:        importID(rc.Change.Importing),
+			PreviousAddress: rc.PreviousAddress,
+			RawActions:      rawActions(rc.Change.Actions),
 			ReplacePaths:    replacePaths(rc.Change.ReplacePaths),
 			Before:          toStringAnyMap(rc.Change.Before),
 			After:           toStringAnyMap(rc.Change.After),
@@ -65,8 +68,14 @@ func decodePlan(data []byte) (*tfjson.Plan, error) {
 // mapTfAction collapses terraform-json's Actions slice into our enum.
 // Order matters: Replace() must be checked before the individual helpers
 // because a replace plan satisfies both Delete() and Create().
+//
+// Forget: exactly ["forget"] is ActionForget. Any other list carrying a
+// forget step (e.g. ["create","forget"]) keeps its infrastructure action so
+// the create is never hidden; ResourceChange.IsForget still reports it.
 func mapTfAction(actions tfjson.Actions) Action {
 	switch {
+	case actions.Forget():
+		return ActionForget
 	case actions.Replace():
 		return ActionReplace
 	case actions.Create():
@@ -77,25 +86,48 @@ func mapTfAction(actions tfjson.Actions) Action {
 		return ActionDelete
 	case actions.Read():
 		return ActionRead
-	default:
-		return ActionNoOp
 	}
+	if rest := withoutForget(actions); len(rest) != len(actions) && len(rest) > 0 {
+		return mapTfAction(rest)
+	}
+	return ActionNoOp
 }
 
-// defaultImpact returns the default impact classification for an action.
-func defaultImpact(action Action) Impact {
-	switch action {
-	case ActionReplace:
-		return ImpactCritical
-	case ActionDelete:
-		return ImpactHigh
-	case ActionUpdate:
-		return ImpactMedium
-	case ActionCreate, ActionRead:
-		return ImpactLow
-	default:
-		return ImpactNone
+func withoutForget(actions tfjson.Actions) tfjson.Actions {
+	var rest tfjson.Actions
+	for _, a := range actions {
+		if a != tfjson.ActionForget {
+			rest = append(rest, a)
+		}
 	}
+	return rest
+}
+
+func rawActions(actions tfjson.Actions) []string {
+	if len(actions) == 0 {
+		return nil
+	}
+	out := make([]string, len(actions))
+	for i, a := range actions {
+		out[i] = string(a)
+	}
+	return out
+}
+
+func importID(imp *tfjson.Importing) string {
+	if imp == nil {
+		return ""
+	}
+	return imp.ID
+}
+
+// defaultImpact returns the default impact classification for an action
+// (ActionRegistry's DefaultImpact; ImpactNone for unknown actions).
+func defaultImpact(action Action) Impact {
+	if info, ok := LookupAction(action); ok {
+		return info.DefaultImpact
+	}
+	return ImpactNone
 }
 
 // ParseModuleSources extracts top-level module call names to source URLs

@@ -168,13 +168,6 @@ func (c Config) ImpactOverrides() map[core.Action]core.Impact {
 	}
 
 	overrides := make(map[core.Action]core.Impact)
-	actionMap := map[string]core.Action{
-		"replace": core.ActionReplace,
-		"delete":  core.ActionDelete,
-		"update":  core.ActionUpdate,
-		"create":  core.ActionCreate,
-		"read":    core.ActionRead,
-	}
 	impactMap := map[string]core.Impact{
 		"critical": core.ImpactCritical,
 		"high":     core.ImpactHigh,
@@ -184,7 +177,7 @@ func (c Config) ImpactOverrides() map[core.Action]core.Impact {
 	}
 
 	for actionStr, impactStr := range c.ImpactDefaults {
-		action, aOk := actionMap[actionStr]
+		action, aOk := core.ActionForConfigKey(actionStr)
 		impact, iOk := impactMap[impactStr]
 		if aOk && iOk {
 			overrides[action] = impact

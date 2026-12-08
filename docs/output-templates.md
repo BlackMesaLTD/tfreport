@@ -39,6 +39,7 @@ customizable.
   - [`changed_resources_table`](#changed_resources_table) · [`deploy_checklist`](#deploy_checklist) · [`footer`](#footer)
   - [`risk_histogram`](#risk_histogram) · [`diff_groups`](#diff_groups) · [`fleet_homogeneity`](#fleet_homogeneity) · [`glossary`](#glossary)
 - [Template helpers](#template-helpers) (`action_count`, `import_count`, `sample`, `impact_is`, `action_is`)
+- [`where` expressions (`self` fields)](#where-expressions)
 - [Raw data (`.Report`, `.Reports`)](#raw-data-escape-hatch)
 - [Sprig functions](#sprig-functions)
 - [`{{ include "path" }}`](#include-path)
@@ -694,6 +695,44 @@ Data formatters callable inside raw-data loops.
 
 ---
 
+## `where` expressions
+
+Blocks with a `where` arg (`table`, `changed_resources_table`,
+`module_details`, `summary_table`, `risk_histogram`, …) evaluate an HCL
+expression per tree node, with the node bound to `self`.
+
+**Every node:**
+
+| Field | Type | Meaning |
+|---|---|---|
+| `kind`, `name`, `depth` | string, string, number | Node identity |
+| `resource_count`, `import_count` | number | Resources / imports in this sub-tree |
+| `action_counts` | map(number) | `self.action_counts.update`, … |
+| `state_op_counts` | map(number) | `import`, `move`, `forget` — every key present (0 when absent) |
+| `max_impact` | string | Worst impact in this sub-tree |
+| `changed_attrs` | list(string) | Union of changed attribute keys |
+| `is_leaf`, `child_count` | bool, number | Shape |
+
+**Resource nodes add:**
+
+| Field | Type | Meaning |
+|---|---|---|
+| `address`, `module_path`, `resource_type`, `resource_name`, `display_label` | string | Identity |
+| `action`, `impact` | string | `forget` is an action (`removed {}` with `destroy = false`) |
+| `is_import` | bool | `import {}` block brings the object into state |
+| `is_move` | bool | `moved {}` block re-addresses the object |
+| `is_forget` | bool | Terraform stops managing the object; it stays in the cloud |
+| `state_ops` | list(string) | `import` / `move` / `forget` — a resource can carry more than one |
+| `previous_address` | string | Address before the move (`""` when not moved) |
+| `import_id` | string | Cloud ID being imported (`""` for import-by-identity) |
+
+```tmpl
+{{ table "path" "resource" "where" "self.is_move || self.is_forget" }}
+{{ table "path" "resource" "where" "contains(self.state_ops, \"import\") && self.action == \"update\"" }}
+```
+
+---
+
 ## Raw-data Escape Hatch
 
 When the blocks don't do what you want, drop into the underlying structs:
@@ -711,13 +750,29 @@ Label          string                // subscription label
 ModuleGroups   []ModuleGroup         // resources grouped by module path (each carries Name, Path, and structured Module)
 KeyChanges     []KeyChange           // {Text, Impact} pairs from summarizer
 TotalResources int
-ActionCounts   map[Action]int        // "create" → 5, "delete" → 2, ...
+ActionCounts   map[Action]int        // "create" → 5, "delete" → 2, "forget" → 1, ...
+StateOpCounts  map[StateOp]int       // "import" / "move" / "forget" → count (nil when none)
 MaxImpact      Impact                // "critical" | "high" | "medium" | "low" | "none"
 ModuleSources  map[string]string     // top-level module call → source URL
 TextPlanBlocks map[string]string     // address → native text plan block
 DisplayNames   map[string]string     // resource_type → human name
 Custom         map[string]string     // user-supplied metadata (see `--custom` below)
 ```
+
+**State operations on a `core.ResourceChange`** (`$rc` inside a
+`range $mg.Changes` loop):
+
+```go
+Action          Action    // "forget" when terraform drops the object from state only
+IsImport        bool      // import {} block
+ImportID        string    // cloud ID being imported ("" for import-by-identity)
+PreviousAddress string    // address before a moved {} block ("" when not moved)
+RawActions      []string  // terraform's action list verbatim, e.g. ["create","forget"]
+```
+
+Methods: `$rc.IsMove`, `$rc.IsForget`, `$rc.StateOps`, `$rc.IsReportable`
+(false only for a plain no-op), `$rc.IsChange` (something to approve:
+create / update / delete / replace / forget, or any state operation).
 
 ### `.Custom` — user-supplied metadata
 
