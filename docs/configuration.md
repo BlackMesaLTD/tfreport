@@ -121,8 +121,14 @@ impact_defaults:
 
 Maps terraform actions to impact levels. Used when no attribute-level override applies.
 
-**Actions:** `replace`, `delete`, `update`, `create`, `read`
+**Actions:** `replace`, `delete`, `update`, `create`, `forget`, `read`
 **Impacts:** `critical`, `high`, `medium`, `low`, `none`
+
+`forget` is terraform's `removed {}` block with `lifecycle { destroy = false }`:
+the object leaves state but stays in the cloud. It defaults to `medium` so the
+ownership handover gets reviewed. Moves (`moved {}`) and imports (`import {}`)
+have no key of their own — they keep the impact of the resource's real action
+(`none` when nothing else changes). Unknown keys are ignored.
 
 ## output
 

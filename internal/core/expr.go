@@ -127,16 +127,17 @@ func NodeValue(n *Node) cty.Value {
 	}
 	depth := nodeDepth(n)
 	attrs := map[string]cty.Value{
-		"kind":           cty.StringVal(string(n.Kind)),
-		"name":           cty.StringVal(n.Name),
-		"depth":          cty.NumberIntVal(int64(depth)),
-		"resource_count": cty.NumberIntVal(int64(n.Agg.ResourceCount)),
-		"import_count":   cty.NumberIntVal(int64(n.Agg.ImportCount)),
-		"max_impact":     cty.StringVal(string(n.Agg.MaxImpact)),
-		"action_counts":  actionCountsValue(n.Agg.ActionCounts),
-		"changed_attrs":  stringListValue(n.Agg.ChangedAttrs),
-		"is_leaf":        cty.BoolVal(len(n.Children) == 0),
-		"child_count":    cty.NumberIntVal(int64(len(n.Children))),
+		"kind":            cty.StringVal(string(n.Kind)),
+		"name":            cty.StringVal(n.Name),
+		"depth":           cty.NumberIntVal(int64(depth)),
+		"resource_count":  cty.NumberIntVal(int64(n.Agg.ResourceCount)),
+		"import_count":    cty.NumberIntVal(int64(n.Agg.ImportCount)),
+		"max_impact":      cty.StringVal(string(n.Agg.MaxImpact)),
+		"action_counts":   actionCountsValue(n.Agg.ActionCounts),
+		"state_op_counts": stateOpCountsValue(n.Agg.StateOpCounts),
+		"changed_attrs":   stringListValue(n.Agg.ChangedAttrs),
+		"is_leaf":         cty.BoolVal(len(n.Children) == 0),
+		"child_count":     cty.NumberIntVal(int64(len(n.Children))),
 	}
 	// Kind-specific payload fields.
 	switch n.Kind {
@@ -149,6 +150,11 @@ func NodeValue(n *Node) cty.Value {
 			attrs["action"] = cty.StringVal(string(rc.Action))
 			attrs["impact"] = cty.StringVal(string(rc.Impact))
 			attrs["is_import"] = cty.BoolVal(rc.IsImport)
+			attrs["is_move"] = cty.BoolVal(rc.IsMove())
+			attrs["is_forget"] = cty.BoolVal(rc.IsForget())
+			attrs["state_ops"] = stringListValue(stateOpStrings(rc.StateOps()))
+			attrs["previous_address"] = cty.StringVal(rc.PreviousAddress)
+			attrs["import_id"] = cty.StringVal(rc.ImportID)
 			attrs["display_label"] = cty.StringVal(rc.DisplayLabel)
 		}
 	case KindAttribute:
@@ -196,6 +202,25 @@ func actionCountsValue(counts map[Action]int) cty.Value {
 	return cty.MapVal(m)
 }
 
+// stateOpCountsValue converts map[StateOp]int into a cty map that always
+// carries every StateOp key (zero when absent), so
+// `self.state_op_counts.move > 0` never errors on a missing key.
+func stateOpCountsValue(counts map[StateOp]int) cty.Value {
+	m := make(map[string]cty.Value, len(StateOpOrder))
+	for _, op := range StateOpOrder {
+		m[string(op)] = cty.NumberIntVal(int64(counts[op]))
+	}
+	return cty.MapVal(m)
+}
+
+func stateOpStrings(ops []StateOp) []string {
+	out := make([]string, len(ops))
+	for i, op := range ops {
+		out[i] = string(op)
+	}
+	return out
+}
+
 // stringListValue converts []string into a cty list of strings. Empty
 // input returns an empty list (never cty.NilVal).
 func stringListValue(items []string) cty.Value {
@@ -208,4 +233,3 @@ func stringListValue(items []string) cty.Value {
 	}
 	return cty.ListVal(vals)
 }
-

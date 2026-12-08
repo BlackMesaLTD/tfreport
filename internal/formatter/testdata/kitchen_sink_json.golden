@@ -1,4 +1,5 @@
 {
+  "schema_version": 2,
   "module_groups": [
     {
       "name": "(root)",
@@ -15,6 +16,9 @@
           "resource_name": "root",
           "action": "create",
           "impact": "low",
+          "actions": [
+            "create"
+          ],
           "display_label": "rg-root",
           "changed_attributes": [
             {
@@ -35,6 +39,9 @@
           "resource_name": "current",
           "action": "read",
           "impact": "low",
+          "actions": [
+            "read"
+          ],
           "display_label": "current"
         }
       ]
@@ -53,6 +60,10 @@
           "resource_name": "vm",
           "action": "replace",
           "impact": "critical",
+          "actions": [
+            "delete",
+            "create"
+          ],
           "display_label": "nic-vm",
           "changed_attributes": [
             {
@@ -77,6 +88,10 @@
           "action": "create",
           "impact": "low",
           "is_import": true,
+          "import_id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-dns/providers/Microsoft.Network/privateDnsZones/internal.example.com",
+          "actions": [
+            "create"
+          ],
           "display_label": "internal.example.com",
           "changed_attributes": [
             {
@@ -103,6 +118,9 @@
           "resource_name": "secrets",
           "action": "update",
           "impact": "medium",
+          "actions": [
+            "update"
+          ],
           "display_label": "kv-secrets",
           "changed_attributes": [
             {
@@ -126,6 +144,9 @@
           "resource_name": "decommissioned",
           "action": "delete",
           "impact": "high",
+          "actions": [
+            "delete"
+          ],
           "display_label": "rt-old",
           "changed_attributes": [
             {
@@ -152,6 +173,9 @@
           "resource_name": "hub",
           "action": "update",
           "impact": "medium",
+          "actions": [
+            "update"
+          ],
           "display_label": "vnet-hub",
           "changed_attributes": [
             {

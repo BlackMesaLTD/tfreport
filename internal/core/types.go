@@ -10,6 +10,9 @@ const (
 	ActionReplace Action = "replace" // ["delete","create"] in plan JSON
 	ActionRead    Action = "read"
 	ActionNoOp    Action = "no-op"
+	// ActionForget is terraform's `removed { lifecycle { destroy = false } }`:
+	// the object leaves state but stays in the cloud. Plan JSON ["forget"].
+	ActionForget Action = "forget"
 )
 
 // Impact classification for a resource change.
@@ -23,22 +26,12 @@ const (
 	ImpactNone     Impact = "none"     // no-op
 )
 
-// ActionEmoji returns the emoji prefix for an action.
+// ActionEmoji returns the emoji prefix for an action (see ActionRegistry).
 func ActionEmoji(a Action) string {
-	switch a {
-	case ActionCreate:
-		return "\u2705" // heavy_check_mark
-	case ActionUpdate:
-		return "\u26a0\ufe0f" // warning
-	case ActionDelete:
-		return "\u2757" // exclamation
-	case ActionReplace:
-		return "\u2757" // exclamation
-	case ActionRead:
-		return "\u267b\ufe0f" // recycle
-	default:
-		return ""
+	if info, ok := LookupAction(a); ok {
+		return info.Emoji
 	}
+	return ""
 }
 
 // ChangedAttribute represents a single attribute diff between before and after.
@@ -66,9 +59,12 @@ type ResourceChange struct {
 	ProviderName      string
 	Action            Action
 	Impact            Impact
-	IsImport          bool   // true when terraform plan's `importing` field is set on this change
+	IsImport          bool     // true when terraform plan's `importing` field is set on this change
+	ImportID          string   // importing.id; empty for import-by-identity
+	PreviousAddress   string   // plan JSON previous_address; set when a moved {} block re-addresses the object
+	RawActions        []string // terraform's action list verbatim (e.g. ["create","forget"]); Action is the reduced form
 	ReplacePaths      []string // attributes terraform names as forcing a replacement (plan JSON replace_paths, dotted)
-	DisplayLabel      string // pre-computed from Before/After "name" attr; survives JSON round-trip
+	DisplayLabel      string   // pre-computed from Before/After "name" attr; survives JSON round-trip
 	ChangedAttributes []ChangedAttribute
 	Before            map[string]any
 	After             map[string]any
@@ -95,7 +91,10 @@ type ModuleGroup struct {
 	Path         string
 	Changes      []ResourceChange
 	ActionCounts map[Action]int
-	Description  string // from config overrides or presets
+	// StateOpCounts tallies imports / moves / forgets. Derived from Changes
+	// (never serialized) so reports exported by older versions count correctly.
+	StateOpCounts map[StateOp]int
+	Description   string // from config overrides or presets
 	// Module is the structured form of Path — parsed once during
 	// GroupByModule so downstream readers (templates, HCL expressions,
 	// block presets) can navigate segments without re-parsing. Kept
@@ -119,6 +118,13 @@ type Report struct {
 	KeyChanges     []KeyChange // plain-English sentences from summarizer, impact-tagged
 	TotalResources int
 	ActionCounts   map[Action]int
+	// StateOpCounts tallies imports / moves / forgets across all groups.
+	// Derived, never serialized.
+	StateOpCounts map[StateOp]int
+	// SchemaVersion is the report JSON schema version this report was
+	// loaded from (0 for in-memory reports built from a plan). See
+	// ReportSchemaVersion.
+	SchemaVersion  int
 	MaxImpact      Impact
 	ModuleSources  map[string]string // top-level module call name → source URL
 	TextPlanBlocks map[string]string // resource address → native terraform text block
@@ -126,8 +132,8 @@ type Report struct {
 	// resources with a registered block set (NSG security_rule, route-table
 	// route): built by BuildRuleDiff at report time, survives the JSON
 	// round-trip, rendered by the rule_delta block.
-	RuleDiffs map[string]string
-	DisplayNames   map[string]string // resource type → human-readable display name
+	RuleDiffs    map[string]string
+	DisplayNames map[string]string // resource type → human-readable display name
 
 	// Custom is a pass-through bag for user-supplied metadata that
 	// accompanies a report from generation time through to template

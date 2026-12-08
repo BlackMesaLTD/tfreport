@@ -83,7 +83,7 @@ The `tfreport-from-plan` wrapper is a short shell script — if you go the `go i
 | `github-pr-body` | Cross-subscription summary with deploy checkboxes |
 | `github-pr-comment` | Per-module detail with diff blocks |
 | `github-step-summary` | Nested collapsible sections for GitHub Actions summary |
-| `json` | Structured JSON for programmatic consumption (canonical interchange format) |
+| `json` | Structured JSON for programmatic consumption (canonical interchange format; carries a `schema_version` — `--report-file` warns when a report comes from a newer tfreport) |
 | `labels` | Manifest of GitHub PR labels to reconcile (consumed by `scripts/gh_api.py --labels` or the `tfreport-labels` composite action) |
 
 Every non-JSON target is composed from user-overridable Go templates. Filter sections, replace the template inline, or point at a file. See [docs/output-templates.md](docs/output-templates.md) for the block catalog.
@@ -176,7 +176,7 @@ For update actions, attribute-level impact is resolved in this priority:
 1. **Resource-specific** — `resources.<type>.attributes.<attr>.impact`
 2. **Global attribute** — `global_attributes.<attr>.impact`
 3. **Preset force_new** — if preset marks attribute as `force_new: true`
-4. **Action default** — `impact_defaults.<action>`
+4. **Action default** — `impact_defaults.<action>` (`forget` — a `removed {}` block with `destroy = false` — defaults to `medium`)
 
 If ALL changed attributes resolve to an impact, the highest is used. If ANY attribute lacks an override, falls back to action default.
 

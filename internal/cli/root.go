@@ -442,7 +442,17 @@ func loadReport(path string) (*core.Report, error) {
 	if err != nil {
 		return nil, fmt.Errorf("parsing report file: %w", err)
 	}
+	warnNewerSchema(os.Stderr, path, report)
 	return report, nil
+}
+
+// warnNewerSchema flags a report exported by a newer tfreport: it may carry
+// actions or fields this build renders incompletely (e.g. no PR label).
+func warnNewerSchema(w io.Writer, path string, r *core.Report) {
+	if r.SchemaVersion > core.ReportSchemaVersion {
+		fmt.Fprintf(w, "warning: %s uses report schema v%d; this tfreport understands up to v%d — upgrade tfreport for complete output\n",
+			path, r.SchemaVersion, core.ReportSchemaVersion)
+	}
 }
 
 func buildReportFromPlan(cfg config.Config) (*core.Report, error) {

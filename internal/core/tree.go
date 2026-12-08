@@ -65,6 +65,8 @@ type Aggregates struct {
 	ResourceCount int
 	ImportCount   int
 	ActionCounts  map[Action]int
+	// StateOpCounts tallies imports / moves / forgets in this sub-tree.
+	StateOpCounts map[StateOp]int
 	MaxImpact     Impact
 	// ChangedAttrs is the sorted union of attribute keys changed by any
 	// resource in this sub-tree. Deduplicated.
@@ -260,6 +262,12 @@ func rollUp(node *Node) {
 		if rc.IsImport {
 			node.Agg.ImportCount = 1
 		}
+		for _, op := range rc.StateOps() {
+			if node.Agg.StateOpCounts == nil {
+				node.Agg.StateOpCounts = map[StateOp]int{}
+			}
+			node.Agg.StateOpCounts[op]++
+		}
 		node.Agg.MaxImpact = rc.Impact
 		for _, c := range node.Children {
 			if c.Kind == KindAttribute {
@@ -269,13 +277,16 @@ func rollUp(node *Node) {
 		sort.Strings(node.Agg.ChangedAttrs)
 	default:
 		// ModuleCall, ModuleInstance, Report, Reports
-		sum := Aggregates{ActionCounts: map[Action]int{}}
+		sum := Aggregates{ActionCounts: map[Action]int{}, StateOpCounts: map[StateOp]int{}}
 		attrSet := map[string]struct{}{}
 		for _, c := range node.Children {
 			sum.ResourceCount += c.Agg.ResourceCount
 			sum.ImportCount += c.Agg.ImportCount
 			for a, n := range c.Agg.ActionCounts {
 				sum.ActionCounts[a] += n
+			}
+			for op, n := range c.Agg.StateOpCounts {
+				sum.StateOpCounts[op] += n
 			}
 			if impactRank(c.Agg.MaxImpact) > impactRank(sum.MaxImpact) {
 				sum.MaxImpact = c.Agg.MaxImpact

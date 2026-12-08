@@ -19,6 +19,11 @@ func GenerateReport(planJSON []byte, opts ReportOptions) (*Report, error) {
 	// Step 3: Diff each resource's before/after
 	for i := range changes {
 		rc := &changes[i]
+		if rc.Action == ActionForget {
+			// The object leaves state but stays in the cloud: after is
+			// null, so a diff would report every attribute as removed.
+			continue
+		}
 		rc.ChangedAttributes = Diff(rc.Before, rc.After, rc.AfterUnknown, rc.BeforeSensitive, rc.AfterSensitive)
 	}
 
@@ -95,7 +100,7 @@ func GenerateReport(planJSON []byte, opts ReportOptions) (*Report, error) {
 	// Step 9: Extract module sources for type grouping
 	moduleSources := ParseModuleSources(planJSON)
 
-	return &Report{
+	report := &Report{
 		ModuleGroups:   groups,
 		KeyChanges:     allKeyChanges,
 		TotalResources: totalResources,
@@ -104,7 +109,9 @@ func GenerateReport(planJSON []byte, opts ReportOptions) (*Report, error) {
 		ModuleSources:  moduleSources,
 		DisplayNames:   opts.DisplayNames,
 		RuleDiffs:      ruleDiffs,
-	}, nil
+	}
+	RefreshStateOpCounts(report)
+	return report, nil
 }
 
 // ReportOptions configures the report generation pipeline.

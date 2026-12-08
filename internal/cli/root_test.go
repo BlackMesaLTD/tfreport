@@ -313,3 +313,16 @@ func TestExecuteChangedOnly(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 }
+
+func TestWarnNewerSchema(t *testing.T) {
+	var buf strings.Builder
+	warnNewerSchema(&buf, "old.json", &core.Report{SchemaVersion: core.ReportSchemaVersion})
+	warnNewerSchema(&buf, "legacy.json", &core.Report{SchemaVersion: 1})
+	if buf.Len() != 0 {
+		t.Fatalf("unexpected warning for current/older schema: %q", buf.String())
+	}
+	warnNewerSchema(&buf, "new.json", &core.Report{SchemaVersion: core.ReportSchemaVersion + 1})
+	if !strings.Contains(buf.String(), "new.json") || !strings.Contains(buf.String(), "upgrade tfreport") {
+		t.Errorf("warning = %q", buf.String())
+	}
+}
