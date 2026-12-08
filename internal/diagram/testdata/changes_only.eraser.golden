@@ -1,7 +1,7 @@
 // tfreport plan diagram (changes_only)
 direction right
 m_module_972265 [label: "root module", color: orange] {
-  n_managed_terraform_data_435f01 [label: "terraform data imported_dns 📥", color: orange]
+  n_managed_terraform_data_157123 [label: "terraform data imported_kv 📥", color: orange]
   n_managed_terraform_data_3627c0 [label: "terraform data imported_rt", color: purple]
 }
 m_module_bootstrap_e810f1 [label: "bootstrap", color: blue] {

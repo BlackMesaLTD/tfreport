@@ -1,6 +1,10 @@
 package presets
 
-import "testing"
+import (
+	"encoding/json"
+	"os"
+	"testing"
+)
 
 func TestLoadBuiltinAzurerm(t *testing.T) {
 	p, err := Load("azurerm")
@@ -237,5 +241,30 @@ func TestEraserIcons_SeededNetworkTypes(t *testing.T) {
 	got := EraserIcons(first, second)
 	if got["x"] != "a" || len(got) != 1 {
 		t.Errorf("first preset should win and empty icons be skipped: %v", got)
+	}
+}
+
+// Every resource type in the Azure diagram fixture must have a shipped icon,
+// so the Eraser demo draws an icon on every resource.
+func TestEraserIcons_CoverDiagramAzureFixture(t *testing.T) {
+	data, err := os.ReadFile("../../testdata/diagram_azure_plan.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var plan struct {
+		ResourceChanges []struct {
+			Mode string `json:"mode"`
+			Type string `json:"type"`
+		} `json:"resource_changes"`
+	}
+	if err := json.Unmarshal(data, &plan); err != nil {
+		t.Fatal(err)
+	}
+	p, _ := Load("azurerm")
+	icons := EraserIcons(p)
+	for _, rc := range plan.ResourceChanges {
+		if rc.Mode == "managed" && icons[rc.Type] == "" {
+			t.Errorf("%s has no icon", rc.Type)
+		}
 	}
 }

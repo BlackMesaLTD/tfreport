@@ -24,15 +24,15 @@
           }
         },
         {
-          "address": "terraform_data.imported_dns",
+          "address": "terraform_data.imported_kv",
           "mode": "managed",
           "type": "terraform_data",
-          "name": "imported_dns",
+          "name": "imported_kv",
           "provider_name": "terraform.io/builtin/terraform",
           "schema_version": 0,
           "values": {
-            "id": "dns-zone-1",
-            "input": "dns-zone",
+            "id": "key-vault-1",
+            "input": "key-vault",
             "store": null,
             "triggers_replace": null
           },
@@ -379,25 +379,25 @@
       "action_reason": "read_because_dependency_pending"
     },
     {
-      "address": "terraform_data.imported_dns",
+      "address": "terraform_data.imported_kv",
       "mode": "managed",
       "type": "terraform_data",
-      "name": "imported_dns",
+      "name": "imported_kv",
       "provider_name": "terraform.io/builtin/terraform",
       "change": {
         "actions": [
           "update"
         ],
         "before": {
-          "id": "dns-zone-1",
+          "id": "key-vault-1",
           "input": null,
           "output": null,
           "store": null,
           "triggers_replace": null
         },
         "after": {
-          "id": "dns-zone-1",
-          "input": "dns-zone",
+          "id": "key-vault-1",
+          "input": "key-vault",
           "store": null,
           "triggers_replace": null
         },
@@ -407,7 +407,7 @@
         "before_sensitive": {},
         "after_sensitive": {},
         "importing": {
-          "id": "dns-zone-1"
+          "id": "key-vault-1"
         }
       }
     },
@@ -1039,14 +1039,14 @@
       "root_module": {
         "resources": [
           {
-            "address": "terraform_data.imported_dns",
+            "address": "terraform_data.imported_kv",
             "mode": "managed",
             "type": "terraform_data",
-            "name": "imported_dns",
+            "name": "imported_kv",
             "provider_name": "terraform.io/builtin/terraform",
             "schema_version": 0,
             "values": {
-              "id": "dns-zone-1",
+              "id": "key-vault-1",
               "input": null,
               "output": null,
               "store": null,
@@ -1484,14 +1484,14 @@
     "root_module": {
       "resources": [
         {
-          "address": "terraform_data.imported_dns",
+          "address": "terraform_data.imported_kv",
           "mode": "managed",
           "type": "terraform_data",
-          "name": "imported_dns",
+          "name": "imported_kv",
           "provider_config_key": "terraform",
           "expressions": {
             "input": {
-              "constant_value": "dns-zone"
+              "constant_value": "key-vault"
             }
           },
           "schema_version": 0

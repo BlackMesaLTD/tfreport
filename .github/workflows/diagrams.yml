@@ -3,22 +3,23 @@ name: Diagrams
 # End-to-end renderer checks for plan diagrams — one job per format. Both
 # put the rendered diagrams in the job's step summary, so every run shows
 # what the feature produces.
-#   Mermaid — every view of both fixtures, inline in the step summary, and
-#             validated with mermaid-cli (headless Chrome on the runner);
-#             any parse/render error fails the job.
-#   Eraser  — the azurerm fixture's changes_only diagram (every resource
-#             carries its own Azure icon) rendered through the Eraser API:
-#             image embedded in the step summary, PNG uploaded as an
+# Every diagram sits in its own collapsible <details> block.
+#   Mermaid — every view, inline in the step summary, and validated with
+#             mermaid-cli (headless Chrome on the runner); any parse/render
+#             error fails the job.
+#   Eraser  — the changes_only diagram rendered through the Eraser API:
+#             every resource carries its own Azure icon, modules are linked.
+#             Image embedded in the step summary, PNG uploaded as an
 #             artifact, editable Eraser file linked. Needs the
 #             ERASER_API_TOKEN secret; skipped with a notice without it
 #             (forks). One render (~$0.20) per run, and the workflow only
 #             runs when diagram code, the icon table or a fixture changes.
 #             The image URL is public — fine for these synthetic fixtures.
 #
-# Fixtures: testdata/diagram_plan.json is real terraform output with module
-# links, but its resources are terraform_data (no icons: an azurerm plan
-# needs Azure credentials to generate). testdata/state_ops_plan.json is
-# azurerm — every resource has an icon — with every change type.
+# Fixture: testdata/diagram_azure_plan.json — the real terraform plan from
+# scripts/gen-diagram-fixture.sh (module links, depends_on, nested modules,
+# every change type) with its terraform_data resources relabelled to the
+# azurerm types they stand for, so diagrams show links and Azure icons.
 
 on:
   pull_request:
@@ -32,7 +33,8 @@ on:
       - "internal/presets/builtin/**"
       - "testdata/diagram/**"
       - "testdata/diagram_plan.*"
-      - "testdata/state_ops_plan.json"
+      - "testdata/diagram_azure_plan.*"
+      - "scripts/gen-diagram-fixture.sh"
       - "scripts/eraser_render.py"
       - ".github/action/diagram/**"
       - ".github/workflows/diagrams.yml"
@@ -48,7 +50,8 @@ on:
       - "internal/presets/builtin/**"
       - "testdata/diagram/**"
       - "testdata/diagram_plan.*"
-      - "testdata/state_ops_plan.json"
+      - "testdata/diagram_azure_plan.*"
+      - "scripts/gen-diagram-fixture.sh"
       - "scripts/eraser_render.py"
       - ".github/action/diagram/**"
       - ".github/workflows/diagrams.yml"
@@ -84,25 +87,23 @@ jobs:
               markdown:
                 template: |
                   {{- range $v := list "changes_only" "in_context" "overview" }}
-                  #### {{ $v }}
+                  <details><summary>Mermaid — {{ $v }}</summary>
 
                   {{ diagram "view" $v }}
+
+                  </details>
 
                   {{ end }}
           YAML
           {
             echo "## Mermaid plan diagrams"
             echo
-            echo "### Module links + every change type (\`diagram_plan.json\`, terraform_data — no icons)"
-            ./tfreport -q -c out/demo.yml --plan-file testdata/diagram_plan.json --target markdown
-            echo
-            echo "### Azure resources + every change type (\`state_ops_plan.json\`)"
-            ./tfreport -q -c out/demo.yml --plan-file testdata/state_ops_plan.json --target markdown
+            ./tfreport -q -c out/demo.yml --plan-file testdata/diagram_azure_plan.json --target markdown
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Validate with mermaid-cli
         run: |
           echo '{"args":["--no-sandbox"]}' > out/puppeteer.json
-          for fixture in diagram_plan state_ops_plan; do
+          for fixture in diagram_plan diagram_azure_plan; do
             for view in overview in_context changes_only; do
               f="out/$fixture.$view.mmd"
               ./tfreport -q --diagram-view "$view" --plan-file "testdata/$fixture.json" --target mermaid > "$f"
@@ -133,16 +134,18 @@ jobs:
         if: env.ERASER_API_TOKEN != ''
         with:
           go-version-file: go.mod
-      - name: Render changes_only (Azure resources with their icons)
+      - name: Render changes_only (Azure icons, module links)
         if: env.ERASER_API_TOKEN != ''
         run: |
           go build -o tfreport ./cmd/tfreport
           mkdir -p out
-          ./tfreport -q --diagram-view changes_only --plan-file testdata/state_ops_plan.json --target eraser > out/changes_only.eraser
+          ./tfreport -q --diagram-view changes_only --plan-file testdata/diagram_azure_plan.json --target eraser > out/changes_only.eraser
           # Every resource node must carry its own Azure icon (no config needed).
           nodes=$(grep -c '^  n_' out/changes_only.eraser)
           with_icon=$(grep '^  n_' out/changes_only.eraser | grep -c 'icon: azure-')
           [ "$nodes" -gt 0 ] && [ "$nodes" = "$with_icon" ] || { echo "::error::$with_icon of $nodes resource nodes have an icon"; exit 1; }
+          # Modules must be linked.
+          grep -q -- ' --> ' out/changes_only.eraser || { echo "::error::no links between modules"; exit 1; }
           python3 scripts/eraser_render.py render --code out/changes_only.eraser \
             --public-image-url --create-file "tfreport CI — changes_only (${GITHUB_SHA::7})" > out/links.json
           image=$(python3 -c 'import json; print(json.load(open("out/links.json"))["imageUrl"])')
@@ -150,13 +153,17 @@ jobs:
           curl -fsSL "$image" -o out/changes_only.png
           head -c 8 out/changes_only.png | od -An -tx1 | grep -q '89 50 4e 47' || { echo "::error::downloaded image is not a PNG"; exit 1; }
           {
-            echo "## Eraser plan diagram — changes_only (Azure resources)"
+            echo "## Eraser plan diagram"
+            echo
+            echo "<details><summary>Eraser — changes_only (image)</summary>"
             echo
             echo "![changes_only diagram rendered by Eraser]($image)"
             echo
             echo "[Open the editable diagram in Eraser]($file)"
             echo
-            echo "<details><summary>Eraser diagram code</summary>"
+            echo "</details>"
+            echo
+            echo "<details><summary>Eraser — changes_only (diagram code)</summary>"
             echo
             echo '```'
             cat out/changes_only.eraser

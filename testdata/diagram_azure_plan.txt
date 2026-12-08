@@ -1,0 +1,126 @@
+
+Terraform used the selected providers to generate the following execution
+plan. Resource actions are indicated with the following symbols:
+  + create
+  ~ update in-place
+  - destroy
+-/+ destroy and then create replacement
+ <= read (data resources)
+
+Terraform will perform the following actions:
+
+  # data.terraform_remote_state.shared will be read during apply
+  # (depends on a resource or a module with changes pending)
+ <= data "terraform_remote_state" "shared" {
+      + backend = "local"
+      + config  = {
+          + path = "./shared-state.json"
+        }
+      + outputs = (known after apply)
+    }
+
+  # azurerm_key_vault.imported_kv will be updated in-place
+  # (imported from "key-vault-1")
+  ~ resource "azurerm_key_vault" "imported_kv" {
+        id     = "key-vault-1"
+      + input  = "key-vault"
+      + output = (known after apply)
+    }
+
+  # azurerm_route_table.imported_rt will be imported
+    resource "azurerm_route_table" "imported_rt" {
+        id = "route-table-1"
+    }
+
+  # module.bootstrap.azurerm_resource_group.rg has moved to module.bootstrap.azurerm_resource_group.resource_group
+    resource "azurerm_resource_group" "resource_group" {
+        id     = "id-0002"
+        # (2 unchanged attributes hidden)
+    }
+
+ # module.legacy.azurerm_virtual_network_peering.peering will no longer be managed by Terraform, but will not be destroyed
+ # (destroy = false is set in the configuration)
+ . resource "azurerm_virtual_network_peering" "peering" {
+        id     = "id-0011"
+        # (2 unchanged attributes hidden)
+    }
+
+  # module.nsg["app"].azurerm_subnet_network_security_group_association.assoc[0] will be destroyed
+  # (because index [0] is out of range for count)
+  - resource "azurerm_subnet_network_security_group_association" "assoc" {
+      - id     = "id-0012" -> null
+      - input  = {
+          - nsg    = "id-0005"
+          - subnet = "id-0009"
+        } -> null
+      - output = {
+          - nsg    = "id-0005"
+          - subnet = "id-0009"
+        } -> null
+    }
+
+  # module.nsg["app"].azurerm_network_security_group.nsg will be updated in-place
+  ~ resource "azurerm_network_security_group" "nsg" {
+        id     = "id-0005"
+      ~ input  = "app-v1" -> "app-v2"
+      ~ output = "app-v1" -> (known after apply)
+    }
+
+  # module.nsg["data"].azurerm_subnet_network_security_group_association.assoc[0] will be destroyed
+  # (because index [0] is out of range for count)
+  - resource "azurerm_subnet_network_security_group_association" "assoc" {
+      - id     = "id-0013" -> null
+      - input  = {
+          - nsg    = "id-0006"
+          - subnet = "id-0009"
+        } -> null
+      - output = {
+          - nsg    = "id-0006"
+          - subnet = "id-0009"
+        } -> null
+    }
+
+  # module.nsg["data"].azurerm_network_security_group.nsg will be updated in-place
+  ~ resource "azurerm_network_security_group" "nsg" {
+        id     = "id-0006"
+      ~ input  = "data-v1" -> "data-v2"
+      ~ output = "data-v1" -> (known after apply)
+    }
+
+  # module.spoke_old.azurerm_subnet.subnet has moved to module.spoke["app"].azurerm_subnet.subnet
+    resource "azurerm_subnet" "subnet" {
+        id     = "id-0007"
+        # (2 unchanged attributes hidden)
+    }
+
+  # module.spoke_old.azurerm_virtual_network.vnet has moved to module.spoke["app"].azurerm_virtual_network.vnet
+    resource "azurerm_virtual_network" "vnet" {
+        id     = "id-0008"
+        # (2 unchanged attributes hidden)
+    }
+
+  # module.vnet.azurerm_virtual_network_gateway.gateway must be replaced
+-/+ resource "azurerm_virtual_network_gateway" "gateway" {
+      ~ id               = "id-0014" -> (known after apply)
+      ~ input            = {
+          ~ sku  = "basic" -> "standard"
+            # (1 unchanged attribute hidden)
+        }
+      ~ output           = {
+          - sku  = "basic"
+          - vnet = "id-0004"
+        } -> (known after apply)
+      ~ triggers_replace = "basic" -> "standard"
+    }
+
+  # module.vnet.module.subnets.azurerm_subnet.subnet[2] will be created
+  + resource "azurerm_subnet" "subnet" {
+      + id     = (known after apply)
+      + input  = {
+          + cidr = "10.0.2.0/24"
+          + vnet = "id-0004"
+        }
+      + output = (known after apply)
+    }
+
+Plan: 2 to import, 2 to add, 3 to change, 3 to destroy.

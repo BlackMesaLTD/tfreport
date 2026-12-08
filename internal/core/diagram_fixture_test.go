@@ -47,7 +47,7 @@ func TestDiagramFixture_ChangeCoverage(t *testing.T) {
 		{`module.spoke["app"].terraform_data.vnet`, ActionNoOp, []StateOp{StateOpMove}},
 		{"module.legacy.terraform_data.peering", ActionForget, []StateOp{StateOpForget}},
 		{"terraform_data.imported_rt", ActionNoOp, []StateOp{StateOpImport}},
-		{"terraform_data.imported_dns", ActionUpdate, []StateOp{StateOpImport}},
+		{"terraform_data.imported_kv", ActionUpdate, []StateOp{StateOpImport}},
 		{"data.terraform_remote_state.shared", ActionRead, nil},
 		{"terraform_data.root_marker", ActionNoOp, nil},
 		{"module.monitor.terraform_data.workspace", ActionNoOp, nil},
@@ -180,6 +180,55 @@ func TestDiagramFixture_TextPlanHeaders(t *testing.T) {
 			if _, ok := blocks[addr]; !ok {
 				t.Errorf("reportable %s has no text-plan block", addr)
 			}
+		}
+	}
+}
+
+// The Azure variant is the same real plan with terraform_data relabelled to
+// azurerm types: identical shape, no terraform_data left.
+func TestDiagramAzureFixture_MirrorsRealPlan(t *testing.T) {
+	_, real := loadDiagramFixture(t)
+	data, err := os.ReadFile("../../testdata/diagram_azure_plan.json")
+	if err != nil {
+		t.Fatalf("%v (regenerate with scripts/gen-diagram-fixture.sh)", err)
+	}
+	if strings.Contains(string(data), "terraform_data") {
+		t.Error("Azure variant still mentions terraform_data")
+	}
+	changes, err := ParsePlan(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(changes) != len(real) {
+		t.Fatalf("Azure variant has %d resources, real plan %d", len(changes), len(real))
+	}
+	byAction := func(rcs []ResourceChange) map[Action]int {
+		m := map[Action]int{}
+		for _, rc := range rcs {
+			m[rc.Action]++
+		}
+		return m
+	}
+	var realList []ResourceChange
+	for _, rc := range real {
+		realList = append(realList, rc)
+	}
+	a, b := byAction(changes), byAction(realList)
+	for k, v := range b {
+		if a[k] != v {
+			t.Errorf("action %s: Azure %d, real %d", k, a[k], v)
+		}
+	}
+	r, err := GenerateReport(data, ReportOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Topology == nil || len(r.Topology.Links) != 5 {
+		t.Errorf("Azure variant should keep the 5 module links")
+	}
+	for _, rc := range changes {
+		if rc.Mode == "managed" && !strings.HasPrefix(rc.ResourceType, "azurerm_") {
+			t.Errorf("%s: not relabelled", rc.Address)
 		}
 	}
 }

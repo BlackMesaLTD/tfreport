@@ -19,11 +19,11 @@ Terraform will perform the following actions:
       + outputs = (known after apply)
     }
 
-  # terraform_data.imported_dns will be updated in-place
-  # (imported from "dns-zone-1")
-  ~ resource "terraform_data" "imported_dns" {
-        id     = "dns-zone-1"
-      + input  = "dns-zone"
+  # terraform_data.imported_kv will be updated in-place
+  # (imported from "key-vault-1")
+  ~ resource "terraform_data" "imported_kv" {
+        id     = "key-vault-1"
+      + input  = "key-vault"
       + output = (known after apply)
     }
 

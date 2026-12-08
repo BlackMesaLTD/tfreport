@@ -1,6 +1,6 @@
 flowchart LR
   subgraph m_module_972265["root module"]
-    n_managed_terraform_data_435f01["terraform data imported_dns 📥"]:::update
+    n_managed_terraform_data_157123["terraform data imported_kv 📥"]:::update
     n_managed_terraform_data_3627c0["terraform data imported_rt"]:::import
   end
   subgraph m_module_bootstrap_e810f1["bootstrap"]

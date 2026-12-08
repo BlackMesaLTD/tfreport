@@ -8,7 +8,7 @@
 #   move     module.spoke_old → module.spoke["app"] (whole module)
 #   forget   module.legacy               — removed {} with destroy = false
 #   import   terraform_data.imported_rt  — import {} block, nothing else changes
-#   import+update terraform_data.imported_dns — import {} block, input differs
+#   import+update terraform_data.imported_kv — import {} block, input differs
 #   read     data.terraform_remote_state.shared (deferred: depends on module.vnet)
 #   no-op    root_marker, module.monitor (input from module.vnet, depends_on
 #            module.nsg), module.spare (count = 0 — configured, no resources)
@@ -67,13 +67,13 @@ module "spare" {
   count  = 0
 }
 
-resource "terraform_data" "imported_dns" {
-  input = "dns-zone"
+resource "terraform_data" "imported_kv" {
+  input = "key-vault"
 }
 
 import {
-  to = terraform_data.imported_dns
-  id = "dns-zone-1"
+  to = terraform_data.imported_kv
+  id = "key-vault-1"
 }
 
 resource "terraform_data" "imported_rt" {}
