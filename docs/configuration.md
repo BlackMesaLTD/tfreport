@@ -110,14 +110,16 @@ resources:
 
 Per-resource-type overrides take priority over `global_attributes` for the matching resource type. The structure mirrors the preset JSON format so config and presets compose naturally.
 
-`icon.eraser` overrides the preset's Eraser icon for plan diagrams (see
-[module_types](#module_types) for module containers):
+`icon.eraser` sets the Eraser icon drawn on every resource of that type in
+plan diagrams. The built-in preset of each provider in the plan supplies
+icons automatically (no `presets:` entry needed); config overrides or adds
+to it. See [module_types](#module_types) for module containers.
 
 ```yaml
 resources:
-  azurerm_private_dns_zone:
+  azurerm_firewall:
     icon:
-      eraser: azure-dns-zones
+      eraser: azure-firewalls   # not shipped: add once confirmed in Eraser
 ```
 
 ## module_types

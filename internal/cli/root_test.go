@@ -431,3 +431,30 @@ func TestApplyDiagramView(t *testing.T) {
 		t.Error("empty view is a no-op")
 	}
 }
+
+// Icons follow the resource's own type with no config: the built-in preset
+// of every provider in the plan is loaded. Config overrides still win.
+func TestDiagramIcons_AutoLoadProviderPresets(t *testing.T) {
+	data, err := os.ReadFile("../../testdata/state_ops_plan.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := core.GenerateReport(data, core.ReportOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	icons := diagramIcons(config.Config{}, r)
+	if icons["azurerm_subnet"] != "azure-subnet" || icons["azurerm_virtual_network"] != "azure-virtual-networks" {
+		t.Errorf("no-config icons = %v", icons)
+	}
+	cfg := config.Config{Resources: map[string]config.ResourceConfig{"azurerm_subnet": {Icon: config.IconConfig{Eraser: "custom-subnet"}}}}
+	if got := diagramIcons(cfg, r)["azurerm_subnet"]; got != "custom-subnet" {
+		t.Errorf("config override lost: %q", got)
+	}
+	if got := diagramIcons(config.Config{}); len(got) != 0 {
+		t.Errorf("no reports, no presets: %v", got)
+	}
+	if got := reportProviders(r); strings.Join(got, ",") != "azurerm" {
+		t.Errorf("providers = %v", got)
+	}
+}

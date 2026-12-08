@@ -3,16 +3,20 @@
 
 Renders Eraser diagram code (from `tfreport --target eraser`) through the
 Eraser API — POST https://app.eraser.io/api/render/elements, diagram type
-`cloud-architecture-diagram` — and either saves the PNG or creates an
-editable Eraser file and prints its link.
+`cloud-architecture-diagram`.
 
-  render     --code FILE [--png OUT] [--create-file TITLE] [--theme light|dark]
-             PNG: requested as a file stream (returnImageAsFile) so no
-             expiring image URL is ever stored. --create-file asks Eraser to
-             create an editable file and prints its URL on stdout.
-  icon-sheet --preset FILE...
-             Prints Eraser code with one node per icon in the given preset
-             JSON files — rendering it checks every icon name still exists.
+  render --code FILE [--png OUT] [--create-file TITLE] [--public-image-url]
+         [--theme light|dark]
+
+  --png               PNG streamed back (returnImageAsFile) and written to OUT;
+                      no image URL is created. One API call.
+  --create-file       create an editable Eraser file.
+  --public-image-url  return a PERMANENT image URL anyone with the link can
+                      open (urlSettings.access: public) — for step summaries
+                      and PR bodies. Only for diagrams you are happy to
+                      expose; Eraser admins can disable public links.
+  --create-file and --public-image-url share one API call and print
+  {"imageUrl": …, "fileUrl": …} as JSON on stdout.
 
 The API token is read from $ERASER_API_TOKEN (never from argv, never
 logged). Exit codes: 0 ok, 2 usage / missing token, 3 API error.
@@ -41,7 +45,8 @@ class EraserError(Exception):
         self.status = status
 
 
-def build_request(code: str, *, png: bool, create_file: str | None, theme: str) -> dict:
+def build_request(code: str, *, png: bool, create_file: str | None, theme: str,
+                  public_image_url: bool = False) -> dict:
     """Request body for render/elements."""
     body: dict = {
         "elements": [{"type": "diagram", "diagramType": "cloud-architecture-diagram", "code": code}],
@@ -53,15 +58,19 @@ def build_request(code: str, *, png: bool, create_file: str | None, theme: str) 
         body["returnImageAsFile"] = True
     if create_file:
         body["fileOptions"] = {"create": True, "title": create_file}
+    if public_image_url:
+        body["urlSettings"] = {"access": "public"}
     return body
 
 
 def render(code: str, token: str, *, png: bool = False, create_file: str | None = None,
-           theme: str = "light", url: str = API_URL) -> tuple[bytes | None, dict]:
+           theme: str = "light", public_image_url: bool = False,
+           url: str = API_URL) -> tuple[bytes | None, dict]:
     """Call the API. Returns (png_bytes or None, json_metadata)."""
     req = urllib.request.Request(
         url,
-        data=json.dumps(build_request(code, png=png, create_file=create_file, theme=theme)).encode("utf-8"),
+        data=json.dumps(build_request(code, png=png, create_file=create_file, theme=theme,
+                                      public_image_url=public_image_url)).encode("utf-8"),
         headers={
             "Authorization": f"Bearer {token}",
             "Content-Type": "application/json",
@@ -92,44 +101,24 @@ def render(code: str, token: str, *, png: bool = False, create_file: str | None 
     raise EraserError(0, f"unexpected response ({ctype or 'no content type'}, {len(raw)} bytes)")
 
 
-def icon_sheet(preset_paths: list[str]) -> str:
-    """Eraser code with one node per preset icon (sorted, deduplicated)."""
-    icons: dict[str, str] = {}
-    for path in preset_paths:
-        with open(path, encoding="utf-8") as f:
-            preset = json.load(f)
-        for rtype, rp in sorted((preset.get("resources") or {}).items()):
-            icon = (rp.get("icon") or {}).get("eraser")
-            if icon and icon not in icons.values():
-                icons[rtype] = icon
-    lines = ["// tfreport icon sheet: one node per preset icon", "direction right"]
-    for i, (rtype, icon) in enumerate(sorted(icons.items())):
-        lines.append(f'icon_{i} [label: "{rtype}", icon: {icon}]')
-    return "\n".join(lines) + "\n"
-
-
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = p.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("render", help="render Eraser code through the API")
     r.add_argument("--code", required=True, help="file with Eraser diagram code ('-' = stdin)")
     r.add_argument("--png", help="write the PNG here")
-    r.add_argument("--create-file", metavar="TITLE", help="create an editable Eraser file; prints its URL")
+    r.add_argument("--create-file", metavar="TITLE", help="create an editable Eraser file")
+    r.add_argument("--public-image-url", action="store_true",
+                   help="return a permanent, publicly readable image URL (see module docstring)")
     r.add_argument("--theme", choices=("light", "dark"), default="light")
-    s = sub.add_parser("icon-sheet", help="print Eraser code covering every preset icon")
-    s.add_argument("--preset", nargs="+", required=True)
     args = p.parse_args(argv)
-
-    if args.cmd == "icon-sheet":
-        sys.stdout.write(icon_sheet(args.preset))
-        return 0
 
     token = os.environ.get("ERASER_API_TOKEN", "")
     if not token:
         print("eraser_render: ERASER_API_TOKEN is not set", file=sys.stderr)
         return 2
-    if not args.png and not args.create_file:
-        print("eraser_render: nothing to do — pass --png and/or --create-file", file=sys.stderr)
+    if not (args.png or args.create_file or args.public_image_url):
+        print("eraser_render: nothing to do — pass --png, --create-file and/or --public-image-url", file=sys.stderr)
         return 2
     code = sys.stdin.read() if args.code == "-" else open(args.code, encoding="utf-8").read()
     if not code.strip():
@@ -144,12 +133,21 @@ def main(argv: list[str] | None = None) -> int:
             with open(args.png, "wb") as f:
                 f.write(img)
             print(f"eraser_render: wrote {args.png} ({len(img)} bytes)", file=sys.stderr)
-        if args.create_file:
-            _, meta = render(code, token, create_file=args.create_file, theme=args.theme)
-            link = meta.get("createEraserFileUrl") or meta.get("fileUrl") or ""
-            if not link:
-                raise EraserError(0, f"no file link in response (keys {sorted(meta)})")
-            print(link)
+        if args.create_file or args.public_image_url:
+            _, meta = render(code, token, create_file=args.create_file, theme=args.theme,
+                             public_image_url=args.public_image_url)
+            out = {}
+            if args.public_image_url:
+                out["imageUrl"] = meta.get("imageUrl") or ""
+                if not out["imageUrl"]:
+                    raise EraserError(0, f"no imageUrl in response (keys {sorted(meta)})")
+            if args.create_file:
+                # fileUrl is returned when fileOptions.create is true;
+                # createEraserFileUrl otherwise (kept as a fallback).
+                out["fileUrl"] = meta.get("fileUrl") or meta.get("createEraserFileUrl") or ""
+                if not out["fileUrl"]:
+                    raise EraserError(0, f"no file link in response (keys {sorted(meta)})")
+            print(json.dumps(out))
     except EraserError as e:
         print(f"eraser_render: {e}", file=sys.stderr)
         return 3

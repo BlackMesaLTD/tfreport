@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -237,7 +238,7 @@ func configureTemplateFormatter(
 		ModuleTypeDescriptions: moduleTypeDescriptions,
 		TextBudget:             budget,
 		DiagramBudget:          &blocks.TextPlanBudget{Remaining: blocks.DiagramBudgetFor(tf.Target)},
-		ResourceIcons:          diagramIcons(cfg),
+		ResourceIcons:          diagramIcons(cfg, append([]*core.Report{report}, reports...)...),
 		ModuleTypeIcons:        cfg.ModuleTypeEraserIcons(),
 		ConfigDir:              configDir,
 		PriorRegions:           priorRegions,
@@ -431,24 +432,76 @@ func diagramOptions(d config.DiagramConfig) blocks.DiagramOptions {
 	return o
 }
 
-// diagramIcons merges preset icon names with resources.<type>.icon config
-// overrides (config wins). Presets are embedded, so this works for report
-// files as well as plans.
-func diagramIcons(cfg config.Config) map[string]string {
+// diagramIcons maps resource type → Eraser icon. Sources, in order:
+// presets named in config; then the built-in preset of every provider whose
+// resources appear in the reports (azurerm_* → azurerm), so icons follow
+// the resource's own type with no config; then resources.<type>.icon
+// overrides, which always win.
+func diagramIcons(cfg config.Config, reports ...*core.Report) map[string]string {
 	icons := map[string]string{}
+	add := func(p *presets.Preset) {
+		for t, ic := range presets.EraserIcons(p) {
+			if _, seen := icons[t]; !seen {
+				icons[t] = ic
+			}
+		}
+	}
+	loaded := map[string]bool{}
 	for _, name := range cfg.Presets {
 		if p, err := presets.Load(name); err == nil && p != nil {
-			for t, ic := range presets.EraserIcons(p) {
-				if _, seen := icons[t]; !seen {
-					icons[t] = ic
-				}
-			}
+			add(p)
+			loaded[name] = true
+		}
+	}
+	for _, provider := range reportProviders(reports...) {
+		if loaded[provider] {
+			continue
+		}
+		if p, err := presets.Load(provider); err == nil && p != nil {
+			add(p)
+			loaded[provider] = true
 		}
 	}
 	for t, ic := range cfg.ResourceEraserIcons() {
 		icons[t] = ic
 	}
 	return icons
+}
+
+// reportProviders returns the provider prefixes ("azurerm", "aws", …) of
+// every resource type in the reports, including unchanged types recorded
+// in the topology. Sorted, deduplicated.
+func reportProviders(reports ...*core.Report) []string {
+	seen := map[string]bool{}
+	note := func(resourceType string) {
+		resourceType = strings.TrimPrefix(resourceType, "data.")
+		if i := strings.IndexByte(resourceType, '_'); i > 0 {
+			seen[resourceType[:i]] = true
+		}
+	}
+	for _, r := range reports {
+		if r == nil {
+			continue
+		}
+		for _, mg := range r.ModuleGroups {
+			for _, rc := range mg.Changes {
+				note(rc.ResourceType)
+			}
+		}
+		if r.Topology != nil {
+			for _, c := range r.Topology.Calls {
+				for k := range c.Unchanged {
+					note(k)
+				}
+			}
+		}
+	}
+	out := make([]string, 0, len(seen))
+	for p := range seen {
+		out = append(out, p)
+	}
+	sort.Strings(out)
+	return out
 }
 
 func stepSummaryBudgetBytes(out config.OutputConfig) int {

@@ -49,6 +49,21 @@ class RenderTests(unittest.TestCase):
         self.assertTrue(captured["body"]["returnImageAsFile"])
         self.assertNotIn("fileOptions", captured["body"])
 
+    def test_public_url_and_file_in_one_call(self) -> None:
+        payload = json.dumps({"imageUrl": "https://img/x.png", "fileUrl": "https://app.eraser.io/f/1"}).encode()
+        with patch("urllib.request.urlopen", return_value=response(payload, "application/json")) as m:
+            img, meta = eraser_render.render("a", "TOK", create_file="demo", public_image_url=True)
+        self.assertIsNone(img)
+        body = json.loads(m.call_args[0][0].data)
+        self.assertEqual(body["urlSettings"], {"access": "public"})
+        self.assertEqual(body["fileOptions"]["title"], "demo")
+        self.assertEqual(m.call_count, 1)
+        self.assertEqual(meta["imageUrl"], "https://img/x.png")
+
+    def test_no_public_url_unless_asked(self) -> None:
+        body = eraser_render.build_request("a", png=True, create_file=None, theme="light")
+        self.assertNotIn("urlSettings", body)
+
     def test_create_file_returns_link(self) -> None:
         payload = json.dumps({"createEraserFileUrl": "https://app.eraser.io/new/x"}).encode()
         with patch("urllib.request.urlopen", return_value=response(payload, "application/json")) as m:
@@ -107,22 +122,23 @@ class CLITests(unittest.TestCase):
         self.assertEqual(rc, 3)
         self.assertIn("500", msg)
 
+    def test_cli_prints_json_links(self) -> None:
+        payload = json.dumps({"imageUrl": "https://img/x.png", "fileUrl": "https://app.eraser.io/f/1"}).encode()
+        with patch("urllib.request.urlopen", return_value=response(payload, "application/json")):
+            rc, out, _ = self.run_main(["render", "--code", self.code, "--public-image-url", "--create-file", "t"],
+                                       {"ERASER_API_TOKEN": "T"})
+        self.assertEqual(rc, 0)
+        self.assertEqual(json.loads(out), {"imageUrl": "https://img/x.png", "fileUrl": "https://app.eraser.io/f/1"})
+
+    def test_cli_missing_image_url_fails(self) -> None:
+        with patch("urllib.request.urlopen", return_value=response(b'{"fileUrl":"x"}', "application/json")):
+            rc, _, err = self.run_main(["render", "--code", self.code, "--public-image-url"], {"ERASER_API_TOKEN": "T"})
+        self.assertEqual(rc, 3)
+        self.assertIn("imageUrl", err)
+
     def test_nothing_to_do(self) -> None:
         rc, _, _ = self.run_main(["render", "--code", self.code], {"ERASER_API_TOKEN": "T"})
         self.assertEqual(rc, 2)
-
-    def test_icon_sheet(self) -> None:
-        preset = os.path.join(self.tmp, "p.json")
-        with open(preset, "w") as f:
-            json.dump({"resources": {
-                "azurerm_subnet": {"icon": {"eraser": "azure-subnet"}},
-                "azurerm_x": {"display_name": "x"},
-                "azurerm_dup": {"icon": {"eraser": "azure-subnet"}},
-            }}, f)
-        rc, out, _ = self.run_main(["icon-sheet", "--preset", preset], {})
-        self.assertEqual(rc, 0)
-        self.assertIn('icon: azure-subnet]', out)  # each icon rendered once (first type alphabetically)
-        self.assertEqual(out.count("icon: "), 1)
 
 
 if __name__ == "__main__":

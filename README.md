@@ -146,9 +146,11 @@ Three views:
 
 Two formats, one model:
 
-- **Eraser** (primary) — [eraser.io](https://www.eraser.io) diagram code with
-  cloud icons (`azurerm_virtual_network` → `azure-virtual-networks`, from the
-  preset's `icon` field; override per type in config). The
+- **Eraser** (primary) — [eraser.io](https://www.eraser.io) diagram code where
+  every resource carries the icon of its type (`azurerm_virtual_network` →
+  `azure-virtual-networks`). Icons come from the provider's built-in preset
+  automatically — 32 azurerm types today — and can be added or overridden per
+  type in config. The
   [`tfreport-diagram`](.github/action/diagram/action.yml) composite action
   renders it through the Eraser API — PNG as a workflow artifact and/or an
   editable Eraser file linked from the PR. The API needs a paid Eraser plan

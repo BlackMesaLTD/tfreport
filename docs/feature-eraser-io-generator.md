@@ -140,41 +140,62 @@ connections".
 
 ### One icon table
 
-A single table maps each resource type to its icon, shared by every
-renderer. It lives with the provider presets (`internal/presets/builtin/*.json`,
-new `icon` object per resource type) and can be overridden in config:
+A single table maps each resource **type** to its icon, so every resource
+node in a diagram carries the icon of the resource it represents. It lives
+with the provider presets (`internal/presets/builtin/*.json`, an `icon`
+object per resource type).
+
+**No config needed:** tfreport loads the built-in preset of every provider
+whose resources appear in the plan (`azurerm_*` → azurerm), after any presets
+named in config. Override or add per type in config:
 
 ```yaml
 resources:
-  azurerm_private_dns_zone:
+  azurerm_firewall:
     icon:
-      eraser: azure-dns-zones
+      eraser: azure-firewalls   # not shipped: add once confirmed in Eraser
 ```
 
-Seed set (Eraser names from Eraser's icon reference, not yet verified in
-Eraser itself):
+Shipped set — 32 azurerm types, **only names confirmed verbatim** on Eraser's
+icon reference (docs.eraser.io/docs/icons):
 
-| Resource type | Eraser icon | Azure architecture icon (Networking) |
-|---|---|---|
-| `azurerm_virtual_network` | `azure-virtual-networks` | Virtual Networks |
-| `azurerm_subnet` | `azure-subnet` | Subnet |
-| `azurerm_network_security_group` | `azure-network-security-groups` | Network Security Groups |
-| `azurerm_route_table` | `azure-route-tables` | Route Tables |
-| `azurerm_virtual_network_peering` | `azure-peerings` | Peerings |
-| `azurerm_private_endpoint` | `azure-private-endpoints` | Private Endpoints |
-| `azurerm_virtual_network_gateway` | `azure-virtual-network-gateways` | Virtual Network Gateways |
-| `azurerm_firewall` | `azure-firewalls` | Firewalls |
-| `azurerm_private_dns_zone` | `azure-dns-zones` (no private-zone icon in Eraser) | DNS Private Zones |
-| `azurerm_public_ip` | `azure-public-ip-addresses` | Public IP Addresses |
-| `azurerm_resource_group` | `azure-resource-groups` | Resource Groups |
+| Resource types | Eraser icon |
+|---|---|
+| `virtual_network` | `azure-virtual-networks` |
+| `subnet` | `azure-subnet` |
+| `network_security_group`, `network_security_rule`, `subnet_network_security_group_association` | `azure-network-security-groups` |
+| `route_table`, `route`, `subnet_route_table_association` | `azure-route-tables` |
+| `virtual_network_peering` | `azure-peerings` |
+| `private_endpoint` | `azure-private-endpoints` |
+| `private_link_service` | `azure-private-link` |
+| `virtual_network_gateway` | `azure-virtual-network-gateways` |
+| `local_network_gateway` | `azure-local-network-gateways` |
+| `public_ip`, `public_ip_prefix` | `azure-public-ip-addresses` |
+| `nat_gateway`, `subnet_nat_gateway_association` | `azure-nat` |
+| `resource_group` | `azure-resource-groups` |
+| `network_interface` | `azure-network-interfaces` |
+| `lb` | `azure-load-balancers` |
+| `key_vault` | `azure-key-vaults` |
+| `storage_account` | `azure-storage-accounts` |
+| `linux_virtual_machine`, `windows_virtual_machine`, `virtual_machine` | `azure-virtual-machine` |
+| `log_analytics_workspace` | `azure-log-analytics-workspaces` |
+| `monitor_diagnostic_setting` | `azure-monitor` |
+| `network_watcher` | `azure-network-watcher` |
+| `route_filter` | `azure-route-filters` |
+| `web_application_firewall_policy` | `azure-web-application-firewall-policies-waf` |
+| `ip_group` | `azure-ip-groups` |
+| `user_assigned_identity` | `azure-managed-identities` |
 
-- Unknown types fall back to a generic icon and are listed by the CLI
-  (`warning: no icon for azurerm_x`) so the table grows from real plans.
+- **Not shipped** (name not confirmed, or no icon): firewall
+  (`azure-firewalls`?), DNS zones (`azure-dns-zones`?), Eraser has no
+  private-DNS-zone icon. Add them in config once confirmed in Eraser.
+- A type with no icon is drawn without one (no warning today).
 - Module containers get an icon from a **new** `module_types.<type>.icon` key
   (the existing `modules:` map is keyed by call name, not type).
 - Eraser publishes no machine-readable icon list, so the table is maintained
-  by hand; the Eraser test (below) renders every entry so a renamed icon is
-  caught.
+  by hand. The Eraser CI test renders the azurerm fixture's `changes_only`
+  diagram, asserts every resource node carries an icon, and shows the image
+  in the step summary — a renamed icon shows up there as a blank.
 - **Sources and licences:** mingrammer/diagrams (MIT) is a usable reference
   for which icon suits a type. Terravision has a ready `azurerm_*` → icon map
   but is AGPL-3.0 — reference only, not copied. Microsoft's Azure
@@ -523,19 +544,26 @@ possible third renderer, not planned.
 
 ## Testing the renderers
 
-Two separate end-to-end checks, beside the unit and golden tests:
+`.github/workflows/diagrams.yml` — two jobs, beside the unit and golden
+tests. Both write the rendered diagrams to the job's **step summary**, so
+every run demonstrates the feature:
 
-- **Eraser** — a CI job that renders the diagram fixture's Eraser code
-  through the API (`ERASER_API_TOKEN` repository secret) and asserts a PNG
-  comes back; also renders one node per icon-table entry so renamed icons
-  are caught. Runs only when diagram code or the icon table changes
-  (path filter) to keep cost down; skipped with a notice when the secret is
-  absent (forks).
-- **Mermaid** — a CI job that renders the fixture's Mermaid with
-  `@mermaid-js/mermaid-cli` (headless Chrome on the runner), pinned to the
-  Mermaid version GitHub runs, failing on any parse or render error. Plus a
-  one-off manual check that GitHub renders the goldens (PR body, comment,
-  step summary, `<details>`, dark mode, image nodes).
+- **Eraser** — renders the azurerm fixture's (`state_ops_plan.json`)
+  `changes_only` diagram through the API (`ERASER_API_TOKEN` secret): asserts
+  every resource node carries its Azure icon, embeds the image (public URL —
+  fine for synthetic fixtures) and an editable-file link in the step
+  summary, uploads `changes_only.png` as an artifact. One render (~$0.20)
+  per run; runs only when diagram code, the icon table or a fixture changes;
+  skipped with a notice when the secret is absent (forks).
+- **Mermaid** — every view of both fixtures inline in the step summary, and
+  each rendered with `@mermaid-js/mermaid-cli` (headless Chrome on the
+  runner), failing on any parse or render error. Plus a one-off manual check
+  of GitHub rendering in a PR body / comment, inside `<details>`, dark mode.
+
+The links fixture (`diagram_plan.json`) is real terraform output but uses
+`terraform_data`, which has no icon — an azurerm plan needs Azure
+credentials to generate. So the icon demonstration uses the azurerm fixture,
+and the links demonstration the terraform_data one.
 
 ## Phasing
 

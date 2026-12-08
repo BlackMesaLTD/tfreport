@@ -213,14 +213,23 @@ func TestEraserIcons_SeededNetworkTypes(t *testing.T) {
 		"azurerm_virtual_network_peering": "azure-peerings",
 		"azurerm_private_endpoint":        "azure-private-endpoints",
 		"azurerm_virtual_network_gateway": "azure-virtual-network-gateways",
-		"azurerm_firewall":                "azure-firewalls",
-		"azurerm_private_dns_zone":        "azure-dns-zones",
 		"azurerm_public_ip":               "azure-public-ip-addresses",
 		"azurerm_resource_group":          "azure-resource-groups",
+		"azurerm_network_security_rule":   "azure-network-security-groups",
+		"azurerm_network_interface":       "azure-network-interfaces",
+		"azurerm_key_vault":               "azure-key-vaults",
+		"azurerm_linux_virtual_machine":   "azure-virtual-machine",
 	}
 	for typ, icon := range want {
 		if icons[typ] != icon {
 			t.Errorf("%s: icon %q, want %q", typ, icons[typ], icon)
+		}
+	}
+	// Only names confirmed on Eraser's icon reference ship. These were not
+	// confirmed (and Eraser has no private-DNS-zone icon), so they have none.
+	for _, typ := range []string{"azurerm_firewall", "azurerm_private_dns_zone"} {
+		if ic, ok := icons[typ]; ok {
+			t.Errorf("%s: unconfirmed icon %q shipped", typ, ic)
 		}
 	}
 	first := &Preset{Resources: map[string]ResourcePreset{"x": {Icon: &IconPreset{Eraser: "a"}}}}

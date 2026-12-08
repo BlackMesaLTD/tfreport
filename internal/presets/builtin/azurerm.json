@@ -21605,9 +21605,6 @@
     },
     "azurerm_firewall": {
       "display_name": "firewall",
-      "icon": {
-        "eraser": "azure-firewalls"
-      },
       "attributes": {
         "dns_proxy_enabled": {
           "description": "Whether DNS proxy is enabled. It will forward DNS requests to the DNS servers when set to `true`. It will be set to `true` if `dns_servers` provided with a not empty list."
@@ -27902,6 +27899,9 @@
     },
     "azurerm_ip_group": {
       "display_name": "IP group",
+      "icon": {
+        "eraser": "azure-ip-groups"
+      },
       "attributes": {
         "cidrs": {
           "description": "A list of CIDRs or IP addresses."
@@ -27936,6 +27936,9 @@
     },
     "azurerm_key_vault": {
       "display_name": "key vault",
+      "icon": {
+        "eraser": "azure-key-vaults"
+      },
       "attributes": {
         "access_policy": {
           "description": "[A list](/docs/configuration/attr-as-blocks.html) of `access_policy` objects (up to 1024) describing access policies, as described below."
@@ -30689,6 +30692,9 @@
     },
     "azurerm_lb": {
       "display_name": "load balancer",
+      "icon": {
+        "eraser": "azure-load-balancers"
+      },
       "attributes": {
         "edge_zone": {
           "description": "Specifies the Edge Zone within the Azure Region where this Load Balancer should exist. Changing this forces a new Load Balancer to be created.",
@@ -32530,6 +32536,9 @@
     },
     "azurerm_linux_virtual_machine": {
       "display_name": "Linux VM",
+      "icon": {
+        "eraser": "azure-virtual-machine"
+      },
       "attributes": {
         "additional_capabilities": {
           "description": "A `additional_capabilities` block as defined below."
@@ -34959,6 +34968,9 @@
     },
     "azurerm_local_network_gateway": {
       "display_name": "local network gateway",
+      "icon": {
+        "eraser": "azure-local-network-gateways"
+      },
       "attributes": {
         "address_space": {
           "description": "The list of string CIDRs representing the address spaces the gateway exposes."
@@ -35329,6 +35341,9 @@
     },
     "azurerm_log_analytics_workspace": {
       "display_name": "log analytics workspace",
+      "icon": {
+        "eraser": "azure-log-analytics-workspaces"
+      },
       "attributes": {
         "allow_resource_only_permissions": {
           "description": "Specifies if the log Analytics Workspace allows users accessing to data associated with the resources they have permission to view, without permission to workspace. Defaults to `true`."
@@ -39339,6 +39354,9 @@
     },
     "azurerm_monitor_diagnostic_setting": {
       "display_name": "diagnostic setting",
+      "icon": {
+        "eraser": "azure-monitor"
+      },
       "attributes": {
         "enabled_log": {
           "description": "One or more `enabled_log` blocks as defined below."
@@ -41600,6 +41618,9 @@
     },
     "azurerm_nat_gateway": {
       "display_name": "NAT gateway",
+      "icon": {
+        "eraser": "azure-nat"
+      },
       "attributes": {
         "idle_timeout_in_minutes": {
           "description": "The idle timeout which should be used in minutes. Defaults to `4`."
@@ -42697,6 +42718,9 @@
     },
     "azurerm_network_interface": {
       "display_name": "NIC",
+      "icon": {
+        "eraser": "azure-network-interfaces"
+      },
       "attributes": {
         "accelerated_networking_enabled": {
           "description": "Should Accelerated Networking be enabled? Defaults to `false`."
@@ -43523,6 +43547,9 @@
     },
     "azurerm_network_security_rule": {
       "display_name": "NSG rule",
+      "icon": {
+        "eraser": "azure-network-security-groups"
+      },
       "attributes": {
         "access": {
           "description": "Specifies whether network traffic is allowed or denied. Possible values are `Allow` and `Deny`."
@@ -43585,6 +43612,9 @@
     },
     "azurerm_network_watcher": {
       "display_name": "",
+      "icon": {
+        "eraser": "azure-network-watcher"
+      },
       "attributes": {
         "location": {
           "description": "Specifies the supported Azure location where the resource exists",
@@ -47410,9 +47440,6 @@
     },
     "azurerm_private_dns_zone": {
       "display_name": "private DNS zone",
-      "icon": {
-        "eraser": "azure-dns-zones"
-      },
       "attributes": {
         "name": {
           "description": "The name of the Private DNS Zone. Must be a valid domain name",
@@ -47582,6 +47609,9 @@
     },
     "azurerm_private_link_service": {
       "display_name": "",
+      "icon": {
+        "eraser": "azure-private-link"
+      },
       "attributes": {
         "auto_approval_subscription_ids": {
           "description": "A list of Subscription UUID/GUID's that will be automatically be able to use this Private Link Service."
@@ -47738,6 +47768,9 @@
     },
     "azurerm_public_ip_prefix": {
       "display_name": "",
+      "icon": {
+        "eraser": "azure-public-ip-addresses"
+      },
       "attributes": {
         "custom_ip_prefix_id": {
           "description": "The Custom IP Prefix ID associated with the Public IP Prefix",
@@ -49453,6 +49486,9 @@
     },
     "azurerm_route": {
       "display_name": "route",
+      "icon": {
+        "eraser": "azure-route-tables"
+      },
       "attributes": {
         "address_prefix": {
           "description": "The destination to which the route applies. Can be CIDR (such as `10.1.0.0/16`) or [Azure Service Tag](https://docs.microsoft.com/azure/virtual-network/service-tags-overview) (such as `ApiManagement`, `AzureBackup` or `AzureMonitor`) format."
@@ -49479,6 +49515,9 @@
     },
     "azurerm_route_filter": {
       "display_name": "",
+      "icon": {
+        "eraser": "azure-route-filters"
+      },
       "attributes": {
         "location": {
           "description": "The Azure Region where the Route Filter should exist. Changing this forces a new Route Filter to be created.",
@@ -55322,6 +55361,9 @@
     },
     "azurerm_storage_account": {
       "display_name": "storage account",
+      "icon": {
+        "eraser": "azure-storage-accounts"
+      },
       "attributes": {
         "access_tier": {
           "description": "Defines the access tier for `BlobStorage`, `FileStorage` and `StorageV2` accounts. Valid options are `Hot`, `Cool`, `Cold` and `Premium`. Defaults to `Hot`."
@@ -57722,6 +57764,9 @@
     },
     "azurerm_subnet_nat_gateway_association": {
       "display_name": "",
+      "icon": {
+        "eraser": "azure-nat"
+      },
       "attributes": {
         "nat_gateway_id": {
           "description": "The ID of the NAT Gateway which should be associated with the Subnet",
@@ -57735,6 +57780,9 @@
     },
     "azurerm_subnet_network_security_group_association": {
       "display_name": "",
+      "icon": {
+        "eraser": "azure-network-security-groups"
+      },
       "attributes": {
         "network_security_group_id": {
           "description": "The ID of the Network Security Group which should be associated with the Subnet",
@@ -57748,6 +57796,9 @@
     },
     "azurerm_subnet_route_table_association": {
       "display_name": "",
+      "icon": {
+        "eraser": "azure-route-tables"
+      },
       "attributes": {
         "route_table_id": {
           "description": "The ID of the Route Table which should be associated with the Subnet",
@@ -59462,6 +59513,9 @@
     },
     "azurerm_user_assigned_identity": {
       "display_name": "managed identity",
+      "icon": {
+        "eraser": "azure-managed-identities"
+      },
       "attributes": {
         "isolation_scope": {
           "description": "The isolation scope for the User Assigned Identity. The only possible value is `Regional`."
@@ -60121,6 +60175,9 @@
     },
     "azurerm_virtual_machine": {
       "display_name": "VM",
+      "icon": {
+        "eraser": "azure-virtual-machine"
+      },
       "attributes": {
         "additional_capabilities": {
           "description": "An `additional_capabilities` block as defined below."
@@ -62504,6 +62561,9 @@
     },
     "azurerm_web_application_firewall_policy": {
       "display_name": "WAF policy",
+      "icon": {
+        "eraser": "azure-web-application-firewall-policies-waf"
+      },
       "attributes": {
         "custom_rules": {
           "description": "One or more `custom_rules` blocks as defined below."
@@ -64328,6 +64388,9 @@
     },
     "azurerm_windows_virtual_machine": {
       "display_name": "Windows VM",
+      "icon": {
+        "eraser": "azure-virtual-machine"
+      },
       "attributes": {
         "additional_capabilities": {
           "description": "A `additional_capabilities` block as defined below."
