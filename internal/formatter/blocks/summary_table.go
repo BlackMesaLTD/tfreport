@@ -3,6 +3,7 @@ package blocks
 import (
 	"fmt"
 	"sort"
+	"strings"
 
 	"github.com/BlackMesaLTD/tfreport/internal/core"
 )
@@ -155,6 +156,7 @@ type resourceTypeRow struct {
 	count    int
 	actions  map[core.Action]int
 	imports  int
+	moves    int
 }
 
 var summaryResourceTypeColumns = []string{"resource_type", "count", "actions"}
@@ -172,7 +174,7 @@ func renderResourceTypeRow(ctx *BlockContext, row *resourceTypeRow, col string) 
 	case "count":
 		return fmt.Sprintf("%d", row.count)
 	case "actions":
-		return describeActions(row.actions, row.imports)
+		return describeActions(row.actions, row.imports, row.moves)
 	}
 	return ""
 }
@@ -205,6 +207,9 @@ func renderResourceTypeTable(ctx *BlockContext, columns []string, hideEmpty bool
 			if rc.IsImport {
 				rr.imports++
 			}
+			if rc.IsMove() {
+				rr.moves++
+			}
 		}
 	}
 	sort.Strings(order)
@@ -236,17 +241,25 @@ func renderResourceTypeTable(ctx *BlockContext, columns []string, hideEmpty bool
 }
 
 // describeActions renders the Actions cell for a resource-type row. When all
-// tracked changes are imports/no-ops, substitutes a descriptive label
-// ("♻️ N import-only") instead of leaving the cell blank.
-func describeActions(actions map[core.Action]int, imports int) string {
+// tracked changes are Terraform-only, substitutes a descriptive label
+// ("📥 N import-only", "↪️ N moved") instead of leaving the cell blank.
+// Forgets appear in the action breakdown ("📤 N forget").
+func describeActions(actions map[core.Action]int, imports, moves int) string {
+	var extras []string
+	if moves > 0 {
+		extras = append(extras, fmt.Sprintf("%s %d moved", core.StateOpEmoji(core.StateOpMove), moves))
+	}
 	if breakdown := actionBreakdownEmoji(actions); breakdown != "" {
 		if imports > 0 {
-			return fmt.Sprintf("%s · ♻️ %d imported", breakdown, imports)
+			extras = append([]string{fmt.Sprintf("📥 %d imported", imports)}, extras...)
 		}
-		return breakdown
+		return strings.Join(append([]string{breakdown}, extras...), " · ")
 	}
 	if imports > 0 {
-		return fmt.Sprintf("♻️ %d import-only", imports)
+		extras = append([]string{fmt.Sprintf("📥 %d import-only", imports)}, extras...)
+	}
+	if len(extras) > 0 {
+		return strings.Join(extras, " · ")
 	}
 	if n := actions[core.ActionNoOp]; n > 0 {
 		return fmt.Sprintf("— %d no-op", n)

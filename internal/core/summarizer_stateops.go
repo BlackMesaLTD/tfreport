@@ -92,7 +92,7 @@ func summarizeStateOps(changes []ResourceChange, displayNames map[string]string)
 	if len(allTypes) == 0 {
 		return nil
 	}
-	cloud := cloudName(allTypes)
+	cloud := CloudName(allTypes)
 	noChange := fmt.Sprintf(" (no change in %s)", cloud)
 
 	var out []KeyChange
@@ -151,9 +151,9 @@ func summarizeStateOps(changes []ResourceChange, displayNames map[string]string)
 	return out
 }
 
-// cloudName names the cloud behind a set of resource types, from their
+// CloudName names the cloud behind a set of resource types, from their
 // provider prefix. Mixed or unknown providers read "the cloud".
-func cloudName(resourceTypes []string) string {
+func CloudName(resourceTypes []string) string {
 	name := ""
 	for _, rt := range resourceTypes {
 		var n string

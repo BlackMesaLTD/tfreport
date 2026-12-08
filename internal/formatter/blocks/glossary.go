@@ -49,6 +49,18 @@ func (Glossary) Render(_ *BlockContext, args map[string]any) (string, error) {
 		}
 	}
 
+	if has("state_ops") {
+		b.WriteString(">\n")
+		b.WriteString("> **Terraform-only changes** (what Terraform tracks changes; the infrastructure does not)\n")
+		if level == "beginner" {
+			b.WriteString("> - 📥 **imported** — an existing resource is brought under Terraform management (`import {}`)\n")
+			b.WriteString("> - ↪️ **moved** — a resource is renamed in Terraform code only (`moved {}`)\n")
+			b.WriteString("> - 📤 **no longer managed** — Terraform stops managing a resource; it stays in the cloud and future changes won't be tracked (`removed {}` with `destroy = false`)\n")
+		} else {
+			b.WriteString("> - 📥 `import`, ↪️ `move`, 📤 `forget` (leaves state, stays in the cloud)\n")
+		}
+	}
+
 	if has("impacts") {
 		b.WriteString(">\n")
 		b.WriteString("> **Impact** (reviewer priority)\n")
@@ -64,7 +76,7 @@ func (Glossary) Render(_ *BlockContext, args map[string]any) (string, error) {
 
 	if has("imports") {
 		b.WriteString(">\n")
-		b.WriteString("> **Imports** — terraform is attaching existing infra to state. No actual infra change occurs; only state bookkeeping. Combined with `update` means \"attach + then change.\"\n")
+		b.WriteString("> 📥 **Imports** — terraform is attaching existing infra to state. No actual infra change occurs; only state bookkeeping. Combined with `update` means \"attach + then change.\"\n")
 	}
 
 	return strings.TrimRight(b.String(), "\n"), nil
@@ -76,7 +88,7 @@ func (Glossary) Doc() BlockDoc {
 		Name:    "glossary",
 		Summary: "Opt-in blockquote defining tfreport's action + impact vocabulary. Never in default templates.",
 		Args: []ArgDoc{
-			{Name: "include", Type: "csv", Default: "actions,impacts", Description: "Which sections to render. Any subset of `actions`, `impacts`, `imports`."},
+			{Name: "include", Type: "csv", Default: "actions,impacts", Description: "Which sections to render. Any subset of `actions`, `impacts`, `state_ops` (imports / moves / forgets), `imports`."},
 			{Name: "level", Type: "string", Default: "beginner", Description: "`beginner` (verbose explanations) or `intermediate` (compact)."},
 		},
 	}

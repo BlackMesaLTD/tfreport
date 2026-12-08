@@ -97,7 +97,14 @@ func renderDeployChecklistCell(r *core.Report, col string) string {
 	case "impact":
 		return fmt.Sprintf("(%s)", r.MaxImpact)
 	case "actions":
-		return actionSummaryLine(r.ActionCounts)
+		line := actionSummaryLine(r.ActionCounts)
+		if s := stateOpSummaryLine(r.StateOpCounts); s != "" {
+			if line != "" {
+				line += "; "
+			}
+			line += "Terraform-only: " + s
+		}
+		return line
 	case "key_changes_count":
 		return fmt.Sprintf("%d key changes", len(r.KeyChanges))
 	}
@@ -129,7 +136,7 @@ func (DeployChecklist) Doc() BlockDoc {
 		Columns: []ColumnDoc{
 			{ID: "subscription", Heading: "Subscription", Description: "Report label (or `default`) in bold."},
 			{ID: "impact", Heading: "Impact", Description: "`(r.MaxImpact)` in parentheses."},
-			{ID: "actions", Heading: "Actions", Description: "Action-summary line (e.g. `1 create, 2 update, 1 delete`)."},
+			{ID: "actions", Heading: "Actions", Description: "Action-summary line (e.g. `1 create, 2 update, 1 delete`), then `; Terraform-only: 2 import, 1 move` when the report has imports, moves or forgets."},
 			{ID: "key_changes_count", Heading: "Key Changes", Description: "`N key changes` where N = len(r.KeyChanges)."},
 		},
 	}

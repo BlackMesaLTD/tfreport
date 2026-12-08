@@ -135,8 +135,8 @@ func TestCloudName(t *testing.T) {
 		{[]string{"random_id"}, "the cloud"},
 	}
 	for _, c := range cases {
-		if got := cloudName(c.types); got != c.want {
-			t.Errorf("cloudName(%v) = %q, want %q", c.types, got, c.want)
+		if got := CloudName(c.types); got != c.want {
+			t.Errorf("CloudName(%v) = %q, want %q", c.types, got, c.want)
 		}
 	}
 }

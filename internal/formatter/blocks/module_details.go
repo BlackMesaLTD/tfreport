@@ -231,9 +231,9 @@ func renderModuleDetailsCell(ctx *BlockContext, rc core.ResourceChange, mg core.
 	case "address":
 		return "`" + rc.Address + "`"
 	case "action":
-		return fmt.Sprintf("%s %s", core.ActionEmoji(rc.Action), rc.Action)
+		return actionCell(rc)
 	case "changed":
-		return renderChangedCell(rc.Action, rc.ChangedAttributes, changedMode, formatAttrsInline)
+		return renderResourceChangedCell(rc, changedMode, formatAttrsInline)
 	case "impact":
 		return formatImpactWithNote(ctx, rc)
 	case "force_new":

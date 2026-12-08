@@ -131,6 +131,7 @@ func (e *Engine) buildFuncMap(ctx *blocks.BlockContext) template.FuncMap {
 	funcs["glossary"] = blockFunc("glossary")
 	funcs["per_report"] = blockFunc("per_report")
 	funcs["imports_list"] = blockFunc("imports_list")
+	funcs["state_changes"] = blockFunc("state_changes")
 	funcs["banner"] = blockFunc("banner")
 	funcs["attribute_diff"] = blockFunc("attribute_diff")
 	funcs["submodule_group"] = blockFunc("submodule_group")

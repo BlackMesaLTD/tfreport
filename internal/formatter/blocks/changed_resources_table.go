@@ -2,6 +2,7 @@ package blocks
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -70,20 +71,24 @@ func (ChangedResourcesTable) Name() string { return "changed_resources_table" }
 var changedResourcesColumns = []string{
 	"resource_type", "name", "address", "module", "module_type",
 	"changed", "impact", "action", "force_new", "is_import", "notes",
+	"state_op", "previous_address", "import_id",
 }
 
 var changedResourcesHeadings = map[string]string{
-	"resource_type": "Resource",
-	"name":          "Name",
-	"address":       "Address",
-	"module":        "Module",
-	"module_type":   "Module Type",
-	"changed":       "Changed",
-	"impact":        "Impact",
-	"action":        "Action",
-	"force_new":     "Force-new",
-	"is_import":     "Import",
-	"notes":         "Notes",
+	"resource_type":    "Resource",
+	"name":             "Name",
+	"address":          "Address",
+	"module":           "Module",
+	"module_type":      "Module Type",
+	"changed":          "Changed",
+	"impact":           "Impact",
+	"action":           "Action",
+	"force_new":        "Force-new",
+	"is_import":        "Import",
+	"notes":            "Notes",
+	"state_op":         "Terraform-only",
+	"previous_address": "Moved from",
+	"import_id":        "Import ID",
 }
 
 // changedResourcesRow carries both the resource and its enclosing module
@@ -101,7 +106,8 @@ type changedResourcesFilters struct {
 	modules       map[string]struct{}
 	moduleTypes   map[string]struct{}
 	resourceTypes map[string]struct{}
-	isImport      string // "true", "false", or ""
+	isImport      string         // "true", "false", or ""
+	stateOps      []core.StateOp // any-match; nil = no filter
 	// where is an optional HCL predicate. Applied per resource with
 	// `self` bound to the tree node. Composes AND with every CSV filter.
 	// nil when the arg was absent.
@@ -131,6 +137,11 @@ func (ChangedResourcesTable) Render(ctx *BlockContext, args map[string]any) (str
 		resourceTypes: toSet(ArgCSV(args, "resource_types")),
 		isImport:      ArgString(args, "is_import", ""),
 	}
+	ops, err := parseStateOpFilter("changed_resources_table", ArgCSV(args, "state_op"))
+	if err != nil {
+		return "", err
+	}
+	filters.stateOps = ops
 	if w := ArgString(args, "where", ""); w != "" {
 		expr, err := core.ParseExpr(w, "changed_resources_table.where")
 		if err != nil {
@@ -314,7 +325,24 @@ func changedResourcesResourceMatches(rc core.ResourceChange, f changedResourcesF
 			return false
 		}
 	}
+	if f.stateOps != nil && !slices.ContainsFunc(f.stateOps, rc.HasStateOp) {
+		return false
+	}
 	return true
+}
+
+// parseStateOpFilter validates a `state_op` csv filter (import, move,
+// forget). nil when empty.
+func parseStateOpFilter(block string, items []string) ([]core.StateOp, error) {
+	var ops []core.StateOp
+	for _, it := range items {
+		op := core.StateOp(strings.ToLower(it))
+		if !slices.Contains(core.StateOpOrder, op) {
+			return nil, fmt.Errorf("%s: unknown state_op %q (valid: import, move, forget)", block, it)
+		}
+		ops = append(ops, op)
+	}
+	return ops, nil
 }
 
 // mgLookupKey translates an empty module path to the "(root)" sentinel
@@ -449,6 +477,7 @@ func (ChangedResourcesTable) Doc() BlockDoc {
 			{Name: "module_types", Type: "csv", Default: "(all)", Description: "Filter: keep rows whose resolved module type matches."},
 			{Name: "resource_types", Type: "csv", Default: "(all)", Description: "Filter: keep rows whose ResourceType matches exactly."},
 			{Name: "is_import", Type: "string", Default: "(both)", Description: "`true` keeps only imports, `false` only non-imports, empty keeps both."},
+			{Name: "state_op", Type: "csv", Default: "(none)", Description: "Keep resources carrying ANY listed Terraform-only change: `import`, `move`, `forget`. Combine with `actions=all` to include move/import rows with no other action."},
 			{Name: "where", Type: "string", Default: "", Description: "HCL predicate evaluated per resource (`self` bound to the tree node). Composes AND with the CSV filters. Idiomatic for terraform users — e.g. `contains([\"critical\", \"high\"], self.impact) && !self.is_import`. See `core.NodeValue` for the `self` field set and `core.DefaultFunctions` for registered functions."},
 			{Name: "max", Type: "int", Default: "0 (no limit)", Description: "Cap number of rows; truncated rows collapse into `… N more resources`."},
 			{Name: "changed_attrs_display", Type: "string", Default: "(cfg.Output.ChangedAttrsDisplay or `dash`)", Description: "Render mode for the `changed` column on create/delete rows: `dash` (—), `wordy` (new/removed), `count` (N attrs), `list` (legacy full keys-list). Update/replace always show backticked keys."},
@@ -458,17 +487,20 @@ func (ChangedResourcesTable) Doc() BlockDoc {
 }
 
 var changedResourcesColumnDescriptions = map[string]string{
-	"resource_type": "Display name for the resource type (e.g. `subnet`).",
-	"name":          "Resource display label (pre-computed from Before/After `name` attr).",
-	"address":       "Full terraform address in backticks (e.g. `module.vnet.azurerm_subnet.app`).",
-	"module":        "Module call name (backticked).",
-	"module_type":   "Resolved module type from source URL.",
-	"changed":       "Changed attribute keys (backticked, comma-joined).",
-	"impact":        "Impact emoji + level + optional note.",
-	"action":        "Action emoji + action name.",
-	"force_new":     "`✓` when any changed attribute is preset-marked force_new; `—` otherwise. Requires ctx.ForceNewResolver.",
-	"is_import":     "`♻️ yes` for `rc.IsImport=true`; `—` otherwise.",
-	"notes":         "Config-provided attribute notes for any changed attribute; `—` if none.",
+	"resource_type":    "Display name for the resource type (e.g. `subnet`).",
+	"name":             "Resource display label (pre-computed from Before/After `name` attr).",
+	"address":          "Full terraform address in backticks (e.g. `module.vnet.azurerm_subnet.app`).",
+	"module":           "Module call name (backticked).",
+	"module_type":      "Resolved module type from source URL.",
+	"changed":          "Changed attribute keys (backticked, comma-joined).",
+	"impact":           "Impact emoji + level + optional note.",
+	"action":           "Action emoji + action name.",
+	"force_new":        "`✓` when any changed attribute is preset-marked force_new; `—` otherwise. Requires ctx.ForceNewResolver.",
+	"is_import":        "`📥 yes` for `rc.IsImport=true`; `—` otherwise.",
+	"state_op":         "Terraform-only changes: `📤 no longer managed`, `↪️ moved`, `📥 imported`; `—` when none.",
+	"previous_address": "Address before a `moved {}` block; `—` when not moved.",
+	"import_id":        "Cloud ID being imported; `by identity` for import-by-identity; `—` when not imported.",
+	"notes":            "Config-provided attribute notes for any changed attribute; `—` if none.",
 }
 
 func init() { defaultRegistry.Register(ChangedResourcesTable{}) }

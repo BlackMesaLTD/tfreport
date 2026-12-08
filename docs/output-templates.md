@@ -38,6 +38,7 @@ customizable.
   - [`module_details`](#module_details) · [`instance_detail`](#instance_detail) · [`text_plan`](#text_plan)
   - [`changed_resources_table`](#changed_resources_table) · [`deploy_checklist`](#deploy_checklist) · [`footer`](#footer)
   - [`risk_histogram`](#risk_histogram) · [`diff_groups`](#diff_groups) · [`fleet_homogeneity`](#fleet_homogeneity) · [`glossary`](#glossary)
+  - [`state_changes`](#state_changes) (imports, moves, forgets)
 - [Template helpers](#template-helpers) (`action_count`, `import_count`, `state_op_count`, `worst_action`, `count_where` / `resources`, `sample`, `impact_is`, `action_is`)
 - [`where` expressions (`self` fields)](#where-expressions)
 - [Raw data (`.Report`, `.Reports`)](#raw-data-escape-hatch)
@@ -121,13 +122,20 @@ Terraform-style verb summary.
 
 **Rendered:**
 ```
-Plan: 1 to add, 2 to change, 1 to destroy.
+Plan: 1 to add, 2 to change, 1 to destroy. Terraform-only: 2 to import, 3 to rename/move, 1 to stop managing.
 ```
 
-Empty plan renders `No changes detected.` — so you don't need `{{ if }}`
-guards in your template.
+The `Terraform-only:` sentence appears only when the plan imports, moves or
+forgets something. Terraform's own `Plan:` line leaves moves out entirely,
+so this is where reviewers see them. A plan with only Terraform-only changes
+renders just that sentence; an empty plan renders `No changes detected.` —
+so you don't need `{{ if }}` guards in your template.
 
-**No arguments.**
+| Arg | Type | Default | Meaning |
+|---|---|---|---|
+| `report` | `*core.Report` | current | Report to count (pass `$r` inside `range .Reports`) |
+| `include_state_ops` | bool | `true` | `false` drops the `Terraform-only:` sentence |
+| `include_imports` | bool | — | Deprecated, ignored (imports are in the `Terraform-only:` sentence) |
 
 ---
 
@@ -456,10 +464,21 @@ or global attribute entries appear inline in the Impact column.
 {{ changed_resources_table "actions" "delete,replace" }}
 ```
 
-| Arg       | Type   | Default                 | Meaning                                              |
-|-----------|--------|-------------------------|------------------------------------------------------|
-| `actions` | csv    | `update,delete,replace` | Filter rows by action; `all` is a shorthand for every action |
-| `max`     | int    | `0`                     | Cap rows; `0` = unlimited. Appends `_... N more resources_`. |
+**Everything that was renamed, with where it came from:**
+```tmpl
+{{ changed_resources_table "actions" "all" "state_op" "move" "columns" "name,action,previous_address,changed" }}
+```
+
+| Arg        | Type   | Default                 | Meaning                                              |
+|------------|--------|-------------------------|------------------------------------------------------|
+| `actions`  | csv    | `update,delete,replace` | Filter rows by action; `all` is every action, including Terraform-only rows (move / import with no other action). Plain no-ops are never listed. |
+| `state_op` | csv    | —                       | Keep rows carrying any of `import`, `move`, `forget`. |
+| `max`      | int    | `0`                     | Cap rows; `0` = unlimited. Appends `_... N more resources_`. |
+
+Terraform-only columns: `state_op` (`📤 no longer managed`, `↪️ moved`,
+`📥 imported`), `previous_address` (moved from), `import_id`. A resource
+whose only change is Terraform-only shows that change in the `action` and
+`changed` columns (`↪️ moved` / `moved`) instead of `no-op` / `—`.
 
 ---
 
@@ -609,9 +628,49 @@ Single-report mode: returns empty string.
 
 ---
 
+### `state_changes`
+
+Lists Terraform-only changes — what Terraform tracks changes, the
+infrastructure does not:
+
+- 📤 **no longer managed** — `removed {}` with `lifecycle { destroy = false }`; the resource stays in the cloud
+- ↪️ **moved** — `moved {}`; renamed in Terraform code only
+- 📥 **imported** — `import {}`; an existing resource comes under Terraform management
+
+Rows run forget → move → import. A move of two or more resources between
+the same two modules is rolled up into one row. Renders nothing when the
+plan has no Terraform-only changes, so it is safe to include unconditionally.
+
+**Template:**
+```tmpl
+{{ state_changes }}
+```
+→
+```
+| Change | Resource | Detail |
+|---|---|---|
+| 📤 no longer managed | `module.net.azurerm_route_table.legacy` | Terraform stops managing it; it stays in Azure |
+| ↪️ moved | `module.spoke["app"]` (2 resources) | whole module renamed from `module.spoke_old` |
+| ↪️ moved | `module.net.azurerm_subnet.app` | renamed from `module.net.azurerm_subnet.application` |
+| 📥 imported | `module.net.azurerm_subnet.legacy` | existing `/subscriptions/…/subnets/snet-legacy` |
+```
+
+| Arg | Type | Default | Meaning |
+|---|---|---|---|
+| `kinds` | csv | `forget,move,import` | Which operations to list |
+| `format` | string | `table` | `table` or `list` |
+| `columns` | csv | `change,address,detail` | Also: `resource_type`, `name`, `module`, `subscription` (multi-report) |
+| `rollup` | bool | `true` | Roll a whole-module move into one row |
+| `max` | int | `0` | Cap rows; appends `_… and N more_` |
+
+For imports alone with the legacy columns, `imports_list` still works.
+
+---
+
 ### `glossary`
 
-Opt-in reference section defining tfreport's actions + impacts + imports.
+Opt-in reference section defining tfreport's actions + impacts + imports
+(and, with `"include" "state_ops"`, imports / moves / forgets).
 Never included in default templates.
 
 **Template:**
