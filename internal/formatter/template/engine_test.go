@@ -210,7 +210,10 @@ func TestEngine_worstAction(t *testing.T) {
 		counts map[core.Action]int
 		want   string
 	}{
-		{"empty", map[core.Action]int{}, ""},
+		{"empty", map[core.Action]int{}, "no change"},
+		{"forget below create", map[core.Action]int{core.ActionForget: 1, core.ActionCreate: 1}, "create"},
+		{"forget only", map[core.Action]int{core.ActionForget: 1}, "forget"},
+		{"read only", map[core.Action]int{core.ActionRead: 1}, "read"},
 		{"only create", map[core.Action]int{core.ActionCreate: 3}, "create"},
 		{"create+update", map[core.Action]int{core.ActionCreate: 1, core.ActionUpdate: 2}, "update"},
 		{"update+delete", map[core.Action]int{core.ActionUpdate: 2, core.ActionDelete: 1}, "delete"},

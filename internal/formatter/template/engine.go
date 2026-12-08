@@ -18,6 +18,7 @@ import (
 	"fmt"
 	"maps"
 	"reflect"
+	"slices"
 	"strings"
 	"text/template"
 
@@ -144,7 +145,7 @@ func (e *Engine) buildFuncMap(ctx *blocks.BlockContext) template.FuncMap {
 	}
 
 	// Small data helpers for templates that drop into raw-data mode.
-	funcs["action_emoji"] = func(a string) string { return core.ActionEmoji(core.Action(a)) }
+	funcs["action_emoji"] = actionEmojiFn
 	funcs["impact_emoji"] = func(i string) string { return core.ImpactEmoji(core.Impact(i)) }
 	funcs["resource_label"] = func(rc core.ResourceChange) string { return core.ResourceDisplayLabel(rc) }
 	funcs["module_type"] = func(mg core.ModuleGroup, r *core.Report) string { return core.ModuleTypeForGroup(mg, r) }
@@ -157,22 +158,12 @@ func (e *Engine) buildFuncMap(ctx *blocks.BlockContext) template.FuncMap {
 		return core.MaxImpactForGroup(mg)
 	}
 
-	// worst_action returns the highest-severity action present in the supplied
-	// action counts (replace > delete > update > create > read). Returns an
-	// empty string when every count is zero. Accepts `$r.ActionCounts` or
-	// `$mg.ActionCounts`.
-	funcs["worst_action"] = func(counts map[core.Action]int) string {
-		order := []core.Action{
-			core.ActionReplace, core.ActionDelete, core.ActionUpdate,
-			core.ActionCreate, core.ActionRead,
-		}
-		for _, a := range order {
-			if counts[a] > 0 {
-				return string(a)
-			}
-		}
-		return ""
-	}
+	// worst_action returns the most significant change in scope:
+	// replace > delete > update > create > forget > import > move > read,
+	// or "no change" when there is nothing. Accepts a report or module group
+	// (`$r`, `$mg` — sees imports and moves) or bare action counts
+	// (`$r.ActionCounts` — actions only).
+	funcs["worst_action"] = worstActionFn
 
 	// Predicate helpers that stringify their args, so users can write
 	// `{{ if impact_is "critical" $rc.Impact }}` without the
@@ -198,6 +189,15 @@ func (e *Engine) buildFuncMap(ctx *blocks.BlockContext) template.FuncMap {
 		}
 		return total
 	}
+	// state_op_count tallies one state operation (import / move / forget)
+	// across all reports. Typo-safe: unknown names return 0.
+	funcs["state_op_count"] = func(op string) int {
+		total := 0
+		for _, r := range reportsForCtx(ctx) {
+			total += r.StateOpCounts[core.StateOp(op)]
+		}
+		return total
+	}
 	funcs["import_count"] = func() int {
 		total := 0
 		for _, r := range reportsForCtx(ctx) {
@@ -214,7 +214,9 @@ func (e *Engine) buildFuncMap(ctx *blocks.BlockContext) template.FuncMap {
 
 	// count_where / resources — predicate-based filtering helpers.
 	// Multi-predicate AND semantics; csv values on `impact`, `action` are OR.
-	// Predicates: action, impact, module, module_type, resource_type, is_import.
+	// Predicates: action, impact, module, module_type, resource_type, is_import,
+	// state_op (csv, matches when the resource carries ANY listed op),
+	// changed (true = something to approve: see core.ResourceChange.IsChange).
 	funcs["count_where"] = func(args ...any) (int, error) {
 		preds, err := parseWherePredicates(args)
 		if err != nil {
@@ -261,7 +263,11 @@ type wherePredicates struct {
 	moduleTypes   map[string]struct{}
 	resourceTypes map[string]struct{}
 	isImport      *bool
+	stateOps      []core.StateOp
+	changed       *bool
 }
+
+const validWherePredicates = "action, impact, module, module_type, resource_type, is_import, state_op, changed"
 
 // parseWherePredicates converts positional k,v args into a predicate set.
 // Keys must be strings; values are csv-split where appropriate (action,
@@ -315,19 +321,31 @@ func parseWherePredicates(args []any) (wherePredicates, error) {
 			for _, v := range splitCSV(val) {
 				p.resourceTypes[v] = struct{}{}
 			}
-		case "is_import":
+		case "is_import", "changed":
+			var b bool
 			switch strings.ToLower(val) {
 			case "true":
-				b := true
-				p.isImport = &b
+				b = true
 			case "false":
-				b := false
-				p.isImport = &b
+				b = false
 			default:
-				return p, fmt.Errorf("count_where/resources: is_import must be true or false, got %q", val)
+				return p, fmt.Errorf("count_where/resources: %s must be true or false, got %q", key, val)
+			}
+			if key == "is_import" {
+				p.isImport = &b
+			} else {
+				p.changed = &b
+			}
+		case "state_op":
+			for _, v := range splitCSV(val) {
+				op := core.StateOp(strings.ToLower(v))
+				if !slices.Contains(core.StateOpOrder, op) {
+					return p, fmt.Errorf("count_where/resources: state_op must be import, move or forget (csv), got %q", v)
+				}
+				p.stateOps = append(p.stateOps, op)
 			}
 		default:
-			return p, fmt.Errorf("count_where/resources: unknown predicate %q (valid: action, impact, module, module_type, resource_type, is_import)", key)
+			return p, fmt.Errorf("count_where/resources: unknown predicate %q (valid: %s)", key, validWherePredicates)
 		}
 	}
 	return p, nil
@@ -380,7 +398,86 @@ func whereMatch(r *core.Report, mg core.ModuleGroup, rc core.ResourceChange, p w
 	if p.isImport != nil && rc.IsImport != *p.isImport {
 		return false
 	}
+	if p.stateOps != nil && !slices.ContainsFunc(p.stateOps, rc.HasStateOp) {
+		return false
+	}
+	if p.changed != nil && rc.IsChange() != *p.changed {
+		return false
+	}
 	return true
+}
+
+// worstActionFn implements the worst_action template func. See its doc.
+func worstActionFn(scope any) (string, error) {
+	var counts map[core.Action]int
+	var ops map[core.StateOp]int
+	switch v := scope.(type) {
+	case map[core.Action]int:
+		counts = v
+	case *core.Report:
+		if v != nil {
+			counts, ops = v.ActionCounts, v.StateOpCounts
+		}
+	case core.ModuleGroup:
+		counts, ops = v.ActionCounts, v.StateOpCounts
+	case *core.ModuleGroup:
+		if v != nil {
+			counts, ops = v.ActionCounts, v.StateOpCounts
+		}
+	default:
+		return "", fmt.Errorf("worst_action: want a report, module group or action counts, got %T", scope)
+	}
+	best, bestRank := "", 0
+	for _, info := range core.ActionRegistry() {
+		if info.Action == core.ActionNoOp || info.Action == core.ActionRead {
+			continue
+		}
+		if counts[info.Action] > 0 && info.Severity > bestRank {
+			best, bestRank = string(info.Action), info.Severity
+		}
+	}
+	if best != "" {
+		return best, nil
+	}
+	for _, op := range []core.StateOp{core.StateOpImport, core.StateOpMove} {
+		if ops[op] > 0 {
+			return string(op), nil
+		}
+	}
+	if counts[core.ActionRead] > 0 {
+		return string(core.ActionRead), nil
+	}
+	return "no change", nil
+}
+
+// actionEmojiFn implements the action_emoji template func. Takes an action
+// (string or core.Action) or a resource; for a resource whose only change is
+// a state operation it returns the state-op emoji (📥 / ↪️ / 📤), so rows are
+// never blank.
+func actionEmojiFn(v any) string {
+	switch x := v.(type) {
+	case core.ResourceChange:
+		return resourceEmoji(x)
+	case *core.ResourceChange:
+		if x == nil {
+			return ""
+		}
+		return resourceEmoji(*x)
+	case core.Action:
+		return core.ActionEmoji(x)
+	default:
+		return core.ActionEmoji(core.Action(fmt.Sprint(v)))
+	}
+}
+
+func resourceEmoji(rc core.ResourceChange) string {
+	if e := core.ActionEmoji(rc.Action); e != "" {
+		return e
+	}
+	if ops := rc.StateOps(); len(ops) > 0 {
+		return core.StateOpEmoji(ops[0])
+	}
+	return ""
 }
 
 // sampleFn returns the first n elements of a slice (any element type).

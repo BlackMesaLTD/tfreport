@@ -94,6 +94,9 @@ func run(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return fmt.Errorf("loading config: %w", err)
 	}
+	if keys := cfg.UnknownImpactDefaultKeys(); len(keys) > 0 {
+		fmt.Fprintf(os.Stderr, "warning: impact_defaults: ignoring unknown action key(s) %s (valid: create, update, delete, replace, forget, read)\n", strings.Join(keys, ", "))
+	}
 
 	// Both --previous-body-file=- and the plan input can consume stdin.
 	// Reject the ambiguous combination early with an actionable error
@@ -460,7 +463,68 @@ func buildReportFromPlan(cfg config.Config) (*core.Report, error) {
 	if err != nil {
 		return nil, fmt.Errorf("reading plan JSON: %w", err)
 	}
-	return buildReportFromBytes(cfg, planJSON, flagTextPlanFile, flagChangedOnly, flagPreserve)
+	report, err := buildReportFromBytes(cfg, planJSON, flagTextPlanFile, flagChangedOnly, flagPreserve)
+	if err != nil {
+		return nil, err
+	}
+	reportDiagnostics(os.Stderr, report, flagTextPlanFile != "", flagQuiet)
+	return report, nil
+}
+
+// missingTextSample caps how many addresses the missing-text warning names.
+const missingTextSample = 5
+
+// reportDiagnostics writes a one-line summary of what the report contains
+// (reportable resources, plain no-ops, state operations) and warns when a
+// text plan was supplied but some reportable resources got no block — the
+// symptom of terraform output tfreport can't parse, which would otherwise
+// silently drop those resources from text_plan sections. quiet suppresses
+// the summary line; warnings always print.
+func reportDiagnostics(w io.Writer, r *core.Report, textPlanGiven, quiet bool) {
+	reportable, plainNoOps := 0, 0
+	var missing []string
+	for _, mg := range r.ModuleGroups {
+		for _, rc := range mg.Changes {
+			if !rc.IsReportable() {
+				plainNoOps++
+				continue
+			}
+			reportable++
+			if textPlanGiven && r.TextPlanBlocks[rc.Address] == "" {
+				missing = append(missing, rc.Address)
+			}
+		}
+	}
+
+	line := fmt.Sprintf("tfreport: %d reportable resource(s)", reportable)
+	switch {
+	case r.PlainNoOpsDropped > 0:
+		line += fmt.Sprintf(", %d plain no-op(s) excluded", r.PlainNoOpsDropped)
+	case plainNoOps > 0:
+		line += fmt.Sprintf(", %d plain no-op(s) included", plainNoOps)
+	}
+	var ops []string
+	for _, op := range core.StateOpOrder {
+		if n := r.StateOpCounts[op]; n > 0 {
+			ops = append(ops, fmt.Sprintf("%d %s", n, op))
+		}
+	}
+	if len(ops) > 0 {
+		line += "; Terraform-only: " + strings.Join(ops, ", ")
+	}
+	if !quiet {
+		fmt.Fprintln(w, line)
+	}
+
+	if len(missing) > 0 {
+		sample := missing
+		more := ""
+		if len(sample) > missingTextSample {
+			more = fmt.Sprintf(", … %d more", len(sample)-missingTextSample)
+			sample = sample[:missingTextSample]
+		}
+		fmt.Fprintf(w, "warning: %d reportable resource(s) have no text-plan block: %s%s\n", len(missing), strings.Join(sample, ", "), more)
+	}
 }
 
 // buildReportFromBytes runs the full plan pipeline over plan JSON bytes plus

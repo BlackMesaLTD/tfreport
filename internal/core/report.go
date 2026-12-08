@@ -11,10 +11,12 @@ func GenerateReport(planJSON []byte, opts ReportOptions) (*Report, error) {
 		return nil, err
 	}
 
-	// Step 2: Filter no-ops if requested
+	// Step 2: Filter plain no-ops if requested
+	planned := len(changes)
 	if opts.ChangedOnly {
 		changes = filterChanged(changes)
 	}
+	plainNoOpsDropped := planned - len(changes)
 
 	// Step 3: Diff each resource's before/after
 	for i := range changes {
@@ -110,6 +112,7 @@ func GenerateReport(planJSON []byte, opts ReportOptions) (*Report, error) {
 		DisplayNames:   opts.DisplayNames,
 		RuleDiffs:      ruleDiffs,
 	}
+	report.PlainNoOpsDropped = plainNoOpsDropped
 	RefreshStateOpCounts(report)
 	return report, nil
 }
@@ -167,10 +170,13 @@ func deduplicateKeyChanges(entries []KeyChange) []KeyChange {
 	return result
 }
 
+// filterChanged drops plain no-ops (nothing changes, no state operation).
+// Moves, imports, forgets and data-source reads are kept — see
+// ResourceChange.IsReportable.
 func filterChanged(changes []ResourceChange) []ResourceChange {
 	var filtered []ResourceChange
 	for _, rc := range changes {
-		if rc.Action != ActionNoOp {
+		if rc.IsReportable() {
 			filtered = append(filtered, rc)
 		}
 	}

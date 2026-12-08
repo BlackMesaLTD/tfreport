@@ -2,23 +2,40 @@ package blocks
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 
 	"github.com/BlackMesaLTD/tfreport/internal/core"
 )
 
-// actionSummaryLine renders action counts in canonical order: create, update,
-// delete, replace, read. Used by multiple blocks (summary_table, module_table,
-// title) so centralized here.
+// actionSummaryLine renders action counts in canonical registry order
+// (create, update, delete, replace, forget, read; no-op omitted). Used by
+// multiple blocks (summary_table, module_table, title) so centralized here.
 func actionSummaryLine(counts map[core.Action]int) string {
 	var parts []string
-	order := []core.Action{core.ActionCreate, core.ActionUpdate, core.ActionDelete, core.ActionReplace, core.ActionRead}
-	for _, a := range order {
-		if c, ok := counts[a]; ok && c > 0 {
-			parts = append(parts, fmt.Sprintf("%d %s", c, a))
+	for _, info := range core.ActionRegistry() {
+		if info.Action == core.ActionNoOp {
+			continue
+		}
+		if c := counts[info.Action]; c > 0 {
+			parts = append(parts, fmt.Sprintf("%d %s", c, info.Action))
 		}
 	}
 	return strings.Join(parts, ", ")
+}
+
+// actionsWorstFirst returns every registry action except no-op and read,
+// most severe first (replace, delete, update, create, forget).
+func actionsWorstFirst() []core.Action {
+	reg := core.ActionRegistry()
+	sort.SliceStable(reg, func(i, j int) bool { return reg[i].Severity > reg[j].Severity })
+	var out []core.Action
+	for _, info := range reg {
+		if info.Action != core.ActionNoOp && info.Action != core.ActionRead {
+			out = append(out, info.Action)
+		}
+	}
+	return out
 }
 
 // planCountsLine renders the "Plan: N to add, N to change, N to destroy" line
@@ -47,8 +64,7 @@ func planCountsLine(counts map[core.Action]int) string {
 // first. Used in table cells for visual priority (step-summary pattern).
 func actionBreakdownEmoji(counts map[core.Action]int) string {
 	var parts []string
-	order := []core.Action{core.ActionReplace, core.ActionDelete, core.ActionUpdate, core.ActionCreate}
-	for _, a := range order {
+	for _, a := range actionsWorstFirst() {
 		if c, ok := counts[a]; ok && c > 0 {
 			emoji := core.ActionEmoji(a)
 			parts = append(parts, fmt.Sprintf("%s %d %s", emoji, c, a))
@@ -57,20 +73,13 @@ func actionBreakdownEmoji(counts map[core.Action]int) string {
 	return strings.Join(parts, ", ")
 }
 
-// actionDiffSymbol returns the diff-block symbol for an action (+/-/!/#).
+// actionDiffSymbol returns the diff-block symbol for an action (+/-/!/#/.)
+// from the registry; " " for unknown actions.
 func actionDiffSymbol(action core.Action) string {
-	switch action {
-	case core.ActionCreate:
-		return "+"
-	case core.ActionDelete:
-		return "-"
-	case core.ActionUpdate, core.ActionReplace:
-		return "!"
-	case core.ActionRead:
-		return "#"
-	default:
-		return " "
+	if info, ok := core.LookupAction(action); ok {
+		return info.DiffSymbol
 	}
+	return " "
 }
 
 // overallEmoji returns the header emoji for a report's max impact.

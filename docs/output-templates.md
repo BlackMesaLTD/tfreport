@@ -38,7 +38,7 @@ customizable.
   - [`module_details`](#module_details) · [`instance_detail`](#instance_detail) · [`text_plan`](#text_plan)
   - [`changed_resources_table`](#changed_resources_table) · [`deploy_checklist`](#deploy_checklist) · [`footer`](#footer)
   - [`risk_histogram`](#risk_histogram) · [`diff_groups`](#diff_groups) · [`fleet_homogeneity`](#fleet_homogeneity) · [`glossary`](#glossary)
-- [Template helpers](#template-helpers) (`action_count`, `import_count`, `sample`, `impact_is`, `action_is`)
+- [Template helpers](#template-helpers) (`action_count`, `import_count`, `state_op_count`, `worst_action`, `count_where` / `resources`, `sample`, `impact_is`, `action_is`)
 - [`where` expressions (`self` fields)](#where-expressions)
 - [Raw data (`.Report`, `.Reports`)](#raw-data-escape-hatch)
 - [Sprig functions](#sprig-functions)
@@ -666,6 +666,51 @@ Counts resources with `IsImport=true` across all reports in scope.
 {{ import_count }} resources being imported
 ```
 
+### `state_op_count "<op>"`
+
+Counts one Terraform-only operation — `import`, `move` or `forget` — across
+all reports in scope. Typo-safe (unknown names return 0).
+
+```tmpl
+{{ if gt (state_op_count "forget") 0 }}> 📤 Some resources are being handed over — Terraform will stop managing them.{{ end }}
+```
+
+### `worst_action <scope>`
+
+The most significant change in scope, in this order:
+`replace` > `delete` > `update` > `create` > `forget` > `import` > `move` > `read`,
+or `no change` when there is nothing.
+
+Pass a report or module group (`$r`, `$mg`, `.Report`) to see imports and
+moves; bare action counts (`$r.ActionCounts`) only see actions.
+
+```tmpl
+{{ range $r := .Reports }}{{ $r.Label }}: `{{ worst_action $r }}`{{ end }}
+```
+
+### `count_where` / `resources`
+
+Predicate-based count and iteration over every resource in scope. Pass
+key/value pairs; predicates AND together, csv values within one predicate OR.
+
+| Predicate | Values |
+|---|---|
+| `action` | csv of actions (`create,update,delete,replace,forget,read,no-op`) |
+| `impact` | csv of impacts |
+| `module`, `module_type`, `resource_type` | csv |
+| `is_import` | `true` / `false` |
+| `state_op` | csv of `import`, `move`, `forget` — matches when the resource carries **any** of them (a resource can be moved and imported) |
+| `changed` | `true` / `false` — `true` means something to approve: create, update, delete, replace, forget, or any state operation. Reads and plain no-ops are `false`. |
+
+Unknown predicates, and values other than `true`/`false` or a valid state
+operation, fail the render with an error.
+
+```tmpl
+{{ count_where "state_op" "move,forget" }} Terraform-only changes
+{{ range $rc := resources "changed" "true" }}{{ action_emoji $rc }} {{ $rc.Address }}
+{{ end }}
+```
+
 ### `sample N slice`
 
 Returns the first N elements of any slice. When `len(slice) <= N`, returns
@@ -690,11 +735,14 @@ wart that plain `{{ eq }}` requires against typed strings.
 
 ### `action_emoji` / `impact_emoji` / `resource_label`
 
-Data formatters callable inside raw-data loops.
+Data formatters callable inside raw-data loops. `action_emoji` takes an
+action or a whole resource; given a resource whose only change is
+Terraform-only it returns 📥 (import), ↪️ (move) or 📤 (forget), so rows are
+never blank.
 
 ```tmpl
 {{ range $rc := $mg.Changes }}
-{{ action_emoji $rc.Action }} {{ resource_label $rc }}
+{{ action_emoji $rc }} {{ resource_label $rc }}
 {{ end }}
 ```
 

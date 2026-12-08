@@ -126,10 +126,16 @@ func renderActionTable(ctx *BlockContext, columns []string, hideEmpty bool) (str
 		return "", err
 	}
 
-	order := []core.Action{core.ActionCreate, core.ActionUpdate, core.ActionDelete, core.ActionReplace, core.ActionRead}
-	rows := make([]actionRow, 0, len(order))
-	for _, a := range order {
+	rows := make([]actionRow, 0, len(core.ActionRegistry()))
+	for _, info := range core.ActionRegistry() {
+		a := info.Action
+		if a == core.ActionNoOp {
+			continue
+		}
 		c := r.ActionCounts[a]
+		if a == core.ActionForget && c == 0 {
+			continue // newer action: only shown when present, keeps existing tables stable
+		}
 		if hideEmpty && c == 0 {
 			continue
 		}
@@ -252,14 +258,18 @@ func describeActions(actions map[core.Action]int, imports int) string {
 // action summary table). This is informational, not a substitute for per-
 // resource impact resolution.
 func defaultActionImpact(a core.Action) string {
-	switch a {
-	case core.ActionReplace:
+	info, ok := core.LookupAction(a)
+	if !ok {
+		return "—"
+	}
+	switch info.DefaultImpact {
+	case core.ImpactCritical:
 		return "🔴 critical"
-	case core.ActionDelete:
+	case core.ImpactHigh:
 		return "🔴 high"
-	case core.ActionUpdate:
+	case core.ImpactMedium:
 		return "🟡 medium"
-	case core.ActionCreate, core.ActionRead:
+	case core.ImpactLow:
 		return "🟢 low"
 	default:
 		return "—"

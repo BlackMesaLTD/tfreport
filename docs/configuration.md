@@ -128,7 +128,8 @@ Maps terraform actions to impact levels. Used when no attribute-level override a
 the object leaves state but stays in the cloud. It defaults to `medium` so the
 ownership handover gets reviewed. Moves (`moved {}`) and imports (`import {}`)
 have no key of their own — they keep the impact of the resource's real action
-(`none` when nothing else changes). Unknown keys are ignored.
+(`none` when nothing else changes). Unknown keys are ignored with a warning
+on stderr.
 
 ## output
 

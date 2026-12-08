@@ -92,16 +92,41 @@ type breakdownData struct {
 	Creates      []countRow            `json:"creates"`
 	Destroys     []string              `json:"destroys"`
 	Cosmetic     int                   `json:"cosmetic_only_updates"`
+	StateOps     map[string]int        `json:"state_op_counts"`
+	Moves        []moveRow             `json:"moves"`
+	Forgets      []string              `json:"forgets"`
+	Imports      []importRow           `json:"imports"`
+}
+
+type moveRow struct {
+	From string `json:"from"`
+	To   string `json:"to"`
+}
+
+type importRow struct {
+	Address string `json:"address"`
+	ID      string `json:"id,omitempty"`
 }
 
 func breakdownView(r *core.Report, rcs []core.ResourceChange) breakdownData {
-	d := breakdownData{Label: r.Label, ActionCounts: map[string]int{}, UpdateAttrs: map[string][]countRow{}, MaxImpact: string(r.MaxImpact)}
+	d := breakdownData{Label: r.Label, ActionCounts: map[string]int{}, UpdateAttrs: map[string][]countRow{}, MaxImpact: string(r.MaxImpact), StateOps: map[string]int{}}
 	typeAction := map[[2]string]int{}
 	attrsByType := map[string]map[string]int{}
 	creates := map[[2]string]int{}
 	for _, rc := range rcs {
 		d.Total++
 		d.ActionCounts[string(rc.Action)]++
+		for _, op := range rc.StateOps() {
+			d.StateOps[string(op)]++
+			switch op {
+			case core.StateOpMove:
+				d.Moves = append(d.Moves, moveRow{From: rc.PreviousAddress, To: rc.Address})
+			case core.StateOpForget:
+				d.Forgets = append(d.Forgets, rc.Address)
+			case core.StateOpImport:
+				d.Imports = append(d.Imports, importRow{Address: rc.Address, ID: rc.ImportID})
+			}
+		}
 		typeAction[[2]string{rc.ResourceType, string(rc.Action)}]++
 		switch rc.Action {
 		case core.ActionUpdate:
@@ -148,6 +173,9 @@ func breakdownView(r *core.Report, rcs []core.ResourceChange) breakdownData {
 	}
 	sortRows(d.Creates)
 	sort.Strings(d.Destroys)
+	sort.Strings(d.Forgets)
+	sort.Slice(d.Moves, func(i, j int) bool { return d.Moves[i].To < d.Moves[j].To })
+	sort.Slice(d.Imports, func(i, j int) bool { return d.Imports[i].Address < d.Imports[j].Address })
 	return d
 }
 
@@ -163,6 +191,9 @@ func sortRows(rows []countRow) {
 func renderBreakdown(d breakdownData, p painter) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s  %s\n", p.bold(fmt.Sprintf("%d resources with a planned action", d.Total)), p.dim(actionSummary(d.ActionCounts)))
+	if s := stateOpSummary(d.StateOps); s != "" {
+		fmt.Fprintf(&b, "%s\n", p.dim("Terraform-only: "+s))
+	}
 	if d.Cosmetic > 0 {
 		fmt.Fprintf(&b, "%s\n", p.dim(fmt.Sprintf("%d update(s) are cosmetic only (string/list form, case, order) — no functional change", d.Cosmetic)))
 	}
@@ -209,18 +240,48 @@ func renderBreakdown(d breakdownData, p painter) string {
 	for _, a := range d.Destroys {
 		fmt.Fprintf(&b, "  %s\n", p.red(a))
 	}
+	if len(d.Moves)+len(d.Forgets)+len(d.Imports) > 0 {
+		fmt.Fprintf(&b, "\n%s\n", p.cyan("== STATE CHANGES (Terraform-only) =="))
+		for _, m := range d.Moves {
+			fmt.Fprintf(&b, "  %s %s\n    %s %s\n", p.yellow("move  "), m.To, p.dim("from"), m.From)
+		}
+		for _, a := range d.Forgets {
+			fmt.Fprintf(&b, "  %s %s %s\n", p.yellow("forget"), a, p.dim("(stays in the cloud)"))
+		}
+		for _, imp := range d.Imports {
+			id := ""
+			if imp.ID != "" {
+				id = "\n    " + p.dim("id "+imp.ID)
+			}
+			fmt.Fprintf(&b, "  %s %s%s\n", p.yellow("import"), imp.Address, id)
+		}
+	}
 	return b.String()
 }
 
+// actionSummary lists action counts in registry order (no-op omitted).
 func actionSummary(counts map[string]int) string {
-	order := []string{"create", "update", "replace", "delete", "read"}
 	var parts []string
-	for _, a := range order {
-		if c := counts[a]; c > 0 {
-			parts = append(parts, fmt.Sprintf("%d %s", c, a))
+	for _, info := range core.ActionRegistry() {
+		if info.Action == core.ActionNoOp {
+			continue
+		}
+		if c := counts[string(info.Action)]; c > 0 {
+			parts = append(parts, fmt.Sprintf("%d %s", c, info.Action))
 		}
 	}
 	return "(" + strings.Join(parts, ", ") + ")"
+}
+
+// stateOpSummary renders "2 import, 3 move, 1 forget" ("" when none).
+func stateOpSummary(counts map[string]int) string {
+	var parts []string
+	for _, op := range core.StateOpOrder {
+		if c := counts[string(op)]; c > 0 {
+			parts = append(parts, fmt.Sprintf("%d %s", c, op))
+		}
+	}
+	return strings.Join(parts, ", ")
 }
 
 // ---------------------------------------------------------------------------

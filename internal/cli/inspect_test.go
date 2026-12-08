@@ -182,3 +182,39 @@ func TestAttrShowRulesViews(t *testing.T) {
 		t.Errorf("rules text (coloured):\n%s", out)
 	}
 }
+
+func TestInspect_StateOps(t *testing.T) {
+	data, err := os.ReadFile("../../testdata/state_ops_plan.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := core.GenerateReport(data, core.ReportOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	all := filterResources(r, "", "")
+	if len(all) != 11 {
+		t.Errorf("filterResources kept %d, want 11 (plain no-op dropped, state ops kept)", len(all))
+	}
+	for action, want := range map[string]int{"move": 5, "import": 4, "forget": 2, "create": 1, "update": 2} {
+		if got := len(filterResources(r, "", action)); got != want {
+			t.Errorf("--action %s: %d, want %d", action, got, want)
+		}
+	}
+	d := breakdownView(r, all)
+	if d.StateOps["move"] != 5 || len(d.Moves) != 5 || len(d.Forgets) != 2 || len(d.Imports) != 4 {
+		t.Errorf("state ops: %+v moves=%d forgets=%d imports=%d", d.StateOps, len(d.Moves), len(d.Forgets), len(d.Imports))
+	}
+	out := renderBreakdown(d, newPainter(false))
+	for _, must := range []string{
+		"Terraform-only: 4 import, 5 move, 2 forget",
+		"== STATE CHANGES (Terraform-only) ==",
+		"from module.spoke_old.azurerm_subnet.this",
+		"forget module.network.azurerm_route_table.handover (stays in the cloud)",
+		"id /subscriptions/",
+	} {
+		if !strings.Contains(out, must) {
+			t.Errorf("breakdown missing %q:\n%s", must, out)
+		}
+	}
+}

@@ -137,7 +137,7 @@ func (AttributeDiff) Render(ctx *BlockContext, args map[string]any) (string, err
 
 	for _, mg := range r.ModuleGroups {
 		for _, rc := range mg.Changes {
-			if _, ok := actions[rc.Action]; !ok {
+			if !actionFilterMatch(actions, rc) {
 				continue
 			}
 			if len(addrFilter) > 0 {

@@ -77,7 +77,7 @@ func init() {
 	f.BoolVar(&inspectNoCache, "no-cache", false, "re-parse inputs even when a cached report exists")
 	f.IntVar(&inspectSamples, "samples", 3, "sample resources to print per group")
 	f.StringVar(&inspectType, "type", "", "filter to resource types containing this")
-	f.StringVar(&inspectAction, "action", "", "filter to one action: create, update, delete, replace, read")
+	f.StringVar(&inspectAction, "action", "", "filter to one action (create, update, delete, replace, forget, read) or state operation (import, move, forget)")
 	f.IntVar(&inspectContext, "context", -1, "with --show: unchanged lines kept either side of a change in the raw block (-1 = verbatim)")
 	f.IntVar(&inspectLines, "lines", 200, "with --show: cap on raw-block lines printed")
 	f.BoolVar(&inspectDiffOnly, "diff-only", false, "with --show: shorthand for --context 0")
@@ -351,24 +351,36 @@ func writeCache(key string, r *core.Report) error {
 	return os.Rename(tmp, filepath.Join(dir, key+".json"))
 }
 
+func matchesInspectAction(rc core.ResourceChange, action string) bool {
+	switch {
+	case string(rc.Action) == action:
+		return true
+	case action == "destroy":
+		return rc.Action == core.ActionDelete
+	}
+	return rc.HasStateOp(core.StateOp(action))
+}
+
 func isTerminal(f *os.File) bool {
 	st, err := f.Stat()
 	return err == nil && st.Mode()&os.ModeCharDevice != 0
 }
 
 // filterResources applies --type / --action, returning a flat list in
-// module-group order. "destroy" is accepted as an alias for delete.
+// module-group order. Plain no-ops are always dropped; moves and imports
+// with no infrastructure action are kept. "destroy" is accepted as an alias
+// for delete; "import" / "move" / "forget" match the state operation.
 func filterResources(r *core.Report, typeSub, action string) []core.ResourceChange {
 	var out []core.ResourceChange
 	for _, mg := range r.ModuleGroups {
 		for _, rc := range mg.Changes {
-			if rc.Action == core.ActionNoOp {
+			if !rc.IsReportable() {
 				continue
 			}
 			if typeSub != "" && !strings.Contains(rc.ResourceType, typeSub) {
 				continue
 			}
-			if action != "" && string(rc.Action) != action && !(action == "destroy" && rc.Action == core.ActionDelete) {
+			if action != "" && !matchesInspectAction(rc, action) {
 				continue
 			}
 			out = append(out, rc)

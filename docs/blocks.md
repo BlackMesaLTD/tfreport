@@ -72,7 +72,7 @@ Per-resource impact table with pluggable columns and multi-axis filtering.
 | Name | Type | Default | Description |
 |------|------|---------|-------------|
 | `columns` | `csv` | resource_type,name,changed,impact | Columns to render; see Columns table below. |
-| `actions` | `csv` | update,delete,replace | Filter by action. Use `all` to include create and read. |
+| `actions` | `csv` | update,delete,replace | Filter by action. Use `all` to include create, read, forget and Terraform-only rows (move / import with no other action); plain no-ops are never listed. |
 | `impact` | `csv` | (all) | Filter: keep rows whose Impact is in the set (e.g. `critical,high`). |
 | `modules` | `csv` | (all) | Filter: keep rows whose top-level module call name matches (case-insensitive). |
 | `module_types` | `csv` | (all) | Filter: keep rows whose resolved module type matches. |

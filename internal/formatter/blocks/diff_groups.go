@@ -92,7 +92,7 @@ func (DiffGroups) Render(ctx *BlockContext, args map[string]any) (string, error)
 
 	for _, mg := range r.ModuleGroups {
 		for _, rc := range mg.Changes {
-			if _, ok := actions[rc.Action]; !ok {
+			if !actionFilterMatch(actions, rc) {
 				continue
 			}
 			keep, err := evalResourceWhere(whereExpr, nodeIdx, rc, "diff_groups")
@@ -224,20 +224,7 @@ func fingerprint(rc core.ResourceChange) string {
 
 // actionOrder ranks actions from most-destructive to least for tie-breaking.
 func actionOrder(a core.Action) int {
-	switch a {
-	case core.ActionReplace:
-		return 0
-	case core.ActionDelete:
-		return 1
-	case core.ActionUpdate:
-		return 2
-	case core.ActionCreate:
-		return 3
-	case core.ActionRead:
-		return 4
-	default:
-		return 5
-	}
+	return -core.ActionSeverity(a)
 }
 
 func plural(n int) string {

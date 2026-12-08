@@ -1,6 +1,10 @@
 package config
 
-import "github.com/BlackMesaLTD/tfreport/internal/core"
+import (
+	"sort"
+
+	"github.com/BlackMesaLTD/tfreport/internal/core"
+)
 
 // Config represents the .tfreport.yml configuration file.
 type Config struct {
@@ -185,6 +189,20 @@ func (c Config) ImpactOverrides() map[core.Action]core.Impact {
 	}
 
 	return overrides
+}
+
+// UnknownImpactDefaultKeys returns impact_defaults keys that name no
+// configurable action (sorted), so callers can warn — ImpactOverrides
+// ignores them silently.
+func (c Config) UnknownImpactDefaultKeys() []string {
+	var out []string
+	for k := range c.ImpactDefaults {
+		if _, ok := core.ActionForConfigKey(k); !ok {
+			out = append(out, k)
+		}
+	}
+	sort.Strings(out)
+	return out
 }
 
 // ModuleDescription returns the configured description for a module, or empty string.

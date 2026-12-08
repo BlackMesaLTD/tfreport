@@ -1,6 +1,9 @@
 package core
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
 // LabelMarker is the trailing description sentinel that identifies a GitHub
 // label as tfreport-managed. The applier uses this to filter PR labels for
@@ -42,8 +45,13 @@ var charOrder = [...]string{"+", "~", "-"}
 //   - update  -> '~'
 //   - delete  -> '-'
 //   - replace -> '+' AND '-'  (compositional: replace = delete + create)
+//   - forget  -> '~'
 //   - read    -> (omit)
-//   - no-op   -> (omit, unless IsImport then '~')
+//   - no-op   -> (omit)
+//   - import / move with no other action -> '~'
+//   - any forget step (e.g. ["create","forget"]) adds '~'
+//
+// Per-action chars come from ActionRegistry (LabelChars).
 //
 // Color rule (matches git-labeler.py): any '-' wins red, any '~' wins
 // amber, only '+' wins green. Empty char set => skip emission.
@@ -79,26 +87,17 @@ func charSet(r *Report) map[string]struct{} {
 }
 
 // charsForChange maps one ResourceChange to its contributed char(s).
+// Imports and moves add '~' only when the action contributes nothing (a
+// create that is also imported stays '+'); a forget always flags '~',
+// because an ownership handover is worth a reviewer's attention.
 func charsForChange(rc ResourceChange) []string {
-	switch rc.Action {
-	case ActionCreate:
-		return []string{"+"}
-	case ActionUpdate:
-		return []string{"~"}
-	case ActionDelete:
-		return []string{"-"}
-	case ActionReplace:
-		return []string{"+", "-"}
-	case ActionRead:
-		return nil
-	case ActionNoOp:
-		if rc.IsImport {
-			return []string{"~"}
-		}
-		return nil
-	default:
-		return nil
+	info, _ := LookupAction(rc.Action)
+	chars := append([]string(nil), info.LabelChars...)
+	addTilde := (len(chars) == 0 && len(rc.StateOps()) > 0) || rc.IsForget()
+	if addTilde && !slices.Contains(chars, "~") {
+		chars = append(chars, "~")
 	}
+	return chars
 }
 
 // formatLabelName renders the bracketed prefix in canonical char order and

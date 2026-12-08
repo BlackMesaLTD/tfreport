@@ -33,7 +33,7 @@ func Summarize(changes []ResourceChange, displayNames map[string]string) []KeyCh
 			out = append(out, KeyChange{Text: sentence, Impact: mg.maxImpact})
 		}
 	}
-	return out
+	return append(out, summarizeStateOps(changes, displayNames)...)
 }
 
 func groupChanges(changes []ResourceChange) []changeGroup {
@@ -47,8 +47,8 @@ func groupChanges(changes []ResourceChange) []changeGroup {
 	var order []groupKey
 
 	for _, rc := range changes {
-		if rc.Action == ActionNoOp {
-			continue
+		if rc.Action == ActionNoOp || rc.Action == ActionForget {
+			continue // state-only: described by summarizeStateOps
 		}
 
 		// Group on summary keys so per-element expansions (160 rules
