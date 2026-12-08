@@ -54,7 +54,11 @@ tfreport inspect plan.out --attr tags         # every resource touching an attri
 tfreport inspect plan.out --show 'nsg["app"]' --diff-only   # one resource: per-rule diff, then the raw block with context collapsed
 tfreport inspect plan.out --rules             # NSG / route-table rule delta: net-losing sets, removed-and-not-re-added names, cosmetic-only counts
 tfreport inspect plan.out --type subnet --action replace --json
+tfreport inspect plan.out --action move        # state operations too: import, move, forget
 ```
+
+The breakdown ends with a **STATE CHANGES (Terraform-only)** section listing
+moves (with their previous address), forgets and imports (with the import ID).
 
 Parsed input is cached under `$XDG_CACHE_HOME/tfreport` (override with
 `TFREPORT_CACHE_DIR`), keyed on file identity, config and binary version,
@@ -90,7 +94,7 @@ Every non-JSON target is composed from user-overridable Go templates. Filter sec
 
 ### Label management
 
-`--target labels` emits a JSON array of `{name, color, description}` entries — one per report — describing the GitHub labels that should be attached to the current PR. Label names mirror the `git-labeler.py` convention (`[ + ~ - ] <Report.Label>`); colour follows worst-severity (`-` red, `~` amber, `+` green); description ends with the literal sentinel ` [tfreport]` that identifies the label as tfreport-managed.
+`--target labels` emits a JSON array of `{name, color, description}` entries — one per report — describing the GitHub labels that should be attached to the current PR. Label names mirror the `git-labeler.py` convention (`[ + ~ - ] <Report.Label>`); colour follows worst-severity (`-` red, `~` amber, `+` green). Terraform-only changes count as `~`: a move (`moved {}`) or import (`import {}`) with no other action, and any forget (`removed {}` with `destroy = false`). Plain no-ops contribute nothing. The description ends with the literal sentinel ` [tfreport]` that identifies the label as tfreport-managed.
 
 ```bash
 # Single plan
@@ -132,7 +136,15 @@ Two layers of test coverage live alongside this:
 - ✅ New private endpoint: pe-web
 - ❗ Removing route: legacy
 - ⚠️ Tags updates across 2 subnets
+- 📥 Bring 3 subnets under Terraform management (no change in Azure)
+- ↪️ Rename module `spoke_old` → `spoke["app"]` in Terraform code only (2 resources, no change in Azure)
+- 📤 Stop managing route table rt-legacy with Terraform (it stays in Azure; future changes won't be tracked by this pipeline)
 ```
+
+Terraform-only changes (imports, moves, forgets) get their own sentences.
+"No change in Azure" appears only when the resource has no other action;
+the cloud is named from the provider prefix (`azurerm` → Azure, `aws` → AWS,
+`google` → Google Cloud).
 
 ## Configuration
 
@@ -354,9 +366,18 @@ Flags:
                                  Use `-` for stdin. See docs/state-preservation.md.
   -c, --config string            path to .tfreport.yml config file
       --changed-only             show only changed resources (exclude no-ops)
-  -q, --quiet                    suppress non-essential output
+  -q, --quiet                    suppress non-essential output (the stderr summary line)
   -v, --version                  version for tfreport
   -h, --help                     help for tfreport
+```
+
+When building from a plan, tfreport writes one summary line to stderr —
+reportable resources, plain no-ops, and Terraform-only changes — plus a
+warning if `--text-plan-file` was given but some reportable resources got no
+text block, or if `impact_defaults` has an unknown key:
+
+```
+tfreport: 11 reportable resource(s), 1 plain no-op(s) excluded; Terraform-only: 4 import, 5 move, 2 forget
 ```
 
 The `tfreport-from-plan` wrapper takes a terraform binary plan file and forwards remaining flags:

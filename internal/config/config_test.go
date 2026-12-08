@@ -224,6 +224,17 @@ func TestImpactOverrides_Forget(t *testing.T) {
 	}
 }
 
+func TestUnknownImpactDefaultKeys(t *testing.T) {
+	cfg := Config{ImpactDefaults: map[string]string{"forget": "high", "moved": "low", "no-op": "none", "update": "medium"}}
+	got := cfg.UnknownImpactDefaultKeys()
+	if strings.Join(got, ",") != "moved,no-op" {
+		t.Errorf("UnknownImpactDefaultKeys = %v, want [moved no-op]", got)
+	}
+	if Default().UnknownImpactDefaultKeys() != nil {
+		t.Error("default config should have no unknown keys")
+	}
+}
+
 func TestModuleDescription(t *testing.T) {
 	cfg := Config{
 		Modules: map[string]ModuleConfig{

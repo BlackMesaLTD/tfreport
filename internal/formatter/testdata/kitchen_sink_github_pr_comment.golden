@@ -6,6 +6,7 @@
 - ♻️ Reading 1 client config
 - ❗ Replacing network interface: nic-vm (destroy + recreate)
 - ✅ New private dns zone: internal.example.com
+- 📥 Bring private dns zone internal.example.com under Terraform management
 - ⚠️ Access_policy updates across 1 key vault
 - ❗ Removing route table: rt-old
 - ⚠️ 1 virtual network updated: address_space, tags

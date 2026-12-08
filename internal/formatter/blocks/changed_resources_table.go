@@ -281,8 +281,17 @@ func changedResourcesModuleMatches(mg core.ModuleGroup, f changedResourcesFilter
 	return true
 }
 
+// actionFilterMatch reports whether rc's action is in set and rc is
+// reportable (not a plain no-op).
+func actionFilterMatch(set map[core.Action]struct{}, rc core.ResourceChange) bool {
+	if _, ok := set[rc.Action]; !ok {
+		return false
+	}
+	return rc.IsReportable()
+}
+
 func changedResourcesResourceMatches(rc core.ResourceChange, f changedResourcesFilters) bool {
-	if _, ok := f.actions[rc.Action]; !ok {
+	if !actionFilterMatch(f.actions, rc) {
 		return false
 	}
 	if f.impact != nil {
@@ -358,16 +367,15 @@ func reportSubtree(ctx *BlockContext) *core.Node {
 }
 
 // parseActionFilter converts a csv action filter into a set. The literal
-// "all" expands to every action.
+// "all" expands to every registry action, including no-op — match it with
+// actionFilterMatch, which still drops plain no-ops, so "all" keeps moves
+// and imports that carry no infrastructure action.
 func parseActionFilter(csv string) map[core.Action]struct{} {
-	allActions := map[core.Action]struct{}{
-		core.ActionCreate:  {},
-		core.ActionUpdate:  {},
-		core.ActionDelete:  {},
-		core.ActionReplace: {},
-		core.ActionRead:    {},
-	}
 	if csv == "" || csv == "all" {
+		allActions := map[core.Action]struct{}{}
+		for _, info := range core.ActionRegistry() {
+			allActions[info.Action] = struct{}{}
+		}
 		return allActions
 	}
 	set := make(map[core.Action]struct{})
@@ -435,7 +443,7 @@ func (ChangedResourcesTable) Doc() BlockDoc {
 		Summary: "Per-resource impact table with pluggable columns and multi-axis filtering.",
 		Args: []ArgDoc{
 			{Name: "columns", Type: "csv", Default: "resource_type,name,changed,impact", Description: "Columns to render; see Columns table below."},
-			{Name: "actions", Type: "csv", Default: "update,delete,replace", Description: "Filter by action. Use `all` to include create and read."},
+			{Name: "actions", Type: "csv", Default: "update,delete,replace", Description: "Filter by action. Use `all` to include create, read, forget and Terraform-only rows (move / import with no other action); plain no-ops are never listed."},
 			{Name: "impact", Type: "csv", Default: "(all)", Description: "Filter: keep rows whose Impact is in the set (e.g. `critical,high`)."},
 			{Name: "modules", Type: "csv", Default: "(all)", Description: "Filter: keep rows whose top-level module call name matches (case-insensitive)."},
 			{Name: "module_types", Type: "csv", Default: "(all)", Description: "Filter: keep rows whose resolved module type matches."},

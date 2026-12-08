@@ -326,3 +326,38 @@ func TestWarnNewerSchema(t *testing.T) {
 		t.Errorf("warning = %q", buf.String())
 	}
 }
+
+func TestReportDiagnostics(t *testing.T) {
+	data, err := os.ReadFile("../../testdata/state_ops_plan.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		changedOnly bool
+		want        string
+	}{
+		{true, "tfreport: 11 reportable resource(s), 1 plain no-op(s) excluded; Terraform-only: 4 import, 5 move, 2 forget\n"},
+		{false, "tfreport: 11 reportable resource(s), 1 plain no-op(s) included; Terraform-only: 4 import, 5 move, 2 forget\n"},
+	} {
+		r, err := core.GenerateReport(data, core.ReportOptions{ChangedOnly: tc.changedOnly})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var buf strings.Builder
+		reportDiagnostics(&buf, r, false, false)
+		if buf.String() != tc.want {
+			t.Errorf("changedOnly=%v:\n got %q\nwant %q", tc.changedOnly, buf.String(), tc.want)
+		}
+	}
+
+	r, _ := core.GenerateReport(data, core.ReportOptions{ChangedOnly: true})
+	r.TextPlanBlocks = map[string]string{"module.network.azurerm_subnet.app": "x"}
+	var buf strings.Builder
+	reportDiagnostics(&buf, r, true, true)
+	if strings.HasPrefix(buf.String(), "tfreport:") {
+		t.Errorf("quiet should suppress the summary line: %q", buf.String())
+	}
+	if !strings.Contains(buf.String(), "warning: 10 reportable resource(s) have no text-plan block:") || !strings.Contains(buf.String(), "… 5 more") {
+		t.Errorf("missing-text warning = %q", buf.String())
+	}
+}

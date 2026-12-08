@@ -124,10 +124,14 @@ type Report struct {
 	// SchemaVersion is the report JSON schema version this report was
 	// loaded from (0 for in-memory reports built from a plan). See
 	// ReportSchemaVersion.
-	SchemaVersion  int
-	MaxImpact      Impact
-	ModuleSources  map[string]string // top-level module call name → source URL
-	TextPlanBlocks map[string]string // resource address → native terraform text block
+	SchemaVersion int
+	// PlainNoOpsDropped counts resources removed by the plain no-op filter
+	// while building this report. In-memory only (diagnostics); 0 for
+	// reports loaded from JSON.
+	PlainNoOpsDropped int
+	MaxImpact         Impact
+	ModuleSources     map[string]string // top-level module call name → source URL
+	TextPlanBlocks    map[string]string // resource address → native terraform text block
 	// RuleDiffs holds a per-resource, per-element terraform-style diff for
 	// resources with a registered block set (NSG security_rule, route-table
 	// route): built by BuildRuleDiff at report time, survives the JSON

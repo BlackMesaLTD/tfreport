@@ -207,6 +207,10 @@
       "impact": "low"
     },
     {
+      "text": "📥 Bring private dns zone internal.example.com under Terraform management",
+      "impact": "low"
+    },
+    {
       "text": "⚠️ Access_policy updates across 1 key vault",
       "impact": "medium"
     },
