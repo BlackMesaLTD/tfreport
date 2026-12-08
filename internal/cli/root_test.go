@@ -2,6 +2,7 @@ package cli
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -339,7 +340,7 @@ func TestReportDiagnostics(t *testing.T) {
 		{true, "tfreport: 11 reportable resource(s), 1 plain no-op(s) excluded; Terraform-only: 4 import, 5 move, 2 forget\n"},
 		{false, "tfreport: 11 reportable resource(s), 1 plain no-op(s) included; Terraform-only: 4 import, 5 move, 2 forget\n"},
 	} {
-		r, err := core.GenerateReport(data, core.ReportOptions{ChangedOnly: tc.changedOnly})
+		r, err := core.GenerateReport(data, core.ReportOptions{IncludeNoOp: !tc.changedOnly})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -350,7 +351,7 @@ func TestReportDiagnostics(t *testing.T) {
 		}
 	}
 
-	r, _ := core.GenerateReport(data, core.ReportOptions{ChangedOnly: true})
+	r, _ := core.GenerateReport(data, core.ReportOptions{})
 	r.TextPlanBlocks = map[string]string{"module.network.azurerm_subnet.app": "x"}
 	var buf strings.Builder
 	reportDiagnostics(&buf, r, true, true)
@@ -359,5 +360,56 @@ func TestReportDiagnostics(t *testing.T) {
 	}
 	if !strings.Contains(buf.String(), "warning: 10 reportable resource(s) have no text-plan block:") || !strings.Contains(buf.String(), "… 5 more") {
 		t.Errorf("missing-text warning = %q", buf.String())
+	}
+}
+
+func TestCheckNoOpFlags(t *testing.T) {
+	var buf strings.Builder
+	if err := checkNoOpFlags(&buf, false, false); err != nil || buf.Len() != 0 {
+		t.Errorf("defaults: err=%v out=%q", err, buf.String())
+	}
+	if err := checkNoOpFlags(&buf, false, true); err != nil || buf.Len() != 0 {
+		t.Errorf("--include-noop: err=%v out=%q", err, buf.String())
+	}
+	if err := checkNoOpFlags(&buf, true, false); err != nil || !strings.Contains(buf.String(), "--changed-only is deprecated") {
+		t.Errorf("--changed-only: err=%v out=%q", err, buf.String())
+	}
+	if err := checkNoOpFlags(&buf, true, true); err == nil {
+		t.Error("both flags: expected error")
+	}
+}
+
+func TestLoadReport_FiltersPlainNoOps(t *testing.T) {
+	defer func() { flagIncludeNoOp = false }()
+	data, err := os.ReadFile("../../testdata/state_ops_plan.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := core.GenerateReport(data, core.ReportOptions{IncludeNoOp: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	js, _ := core.MarshalReport(r)
+	path := filepath.Join(t.TempDir(), "report.json")
+	if err := os.WriteFile(path, js, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	flagIncludeNoOp = false
+	got, err := loadReport(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.TotalResources != 11 {
+		t.Errorf("default load: TotalResources = %d, want 11", got.TotalResources)
+	}
+
+	flagIncludeNoOp = true
+	got, err = loadReport(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.TotalResources != 12 {
+		t.Errorf("--include-noop load: TotalResources = %d, want 12", got.TotalResources)
 	}
 }

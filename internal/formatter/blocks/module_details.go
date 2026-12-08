@@ -194,7 +194,7 @@ func writeModuleHeader(b *strings.Builder, ctx *BlockContext, mg core.ModuleGrou
 	if mg.Description != "" {
 		title += fmt.Sprintf(" — %s", mg.Description)
 	}
-	title += fmt.Sprintf(" (%d resources: %s)", len(mg.Changes), actionSummaryLine(mg.ActionCounts))
+	title += fmt.Sprintf(" (%d resources: %s)", len(mg.Changes), changeSummaryLine(mg.ActionCounts, mg.StateOpCounts))
 
 	if collapse {
 		fmt.Fprintf(b, "<details><summary>%s</summary>\n\n", title)

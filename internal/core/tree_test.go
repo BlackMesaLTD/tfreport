@@ -251,7 +251,7 @@ func TestBuildTree_AgainstKitchenSinkFixture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r, err := GenerateReport(data, ReportOptions{ChangedOnly: true})
+	r, err := GenerateReport(data, ReportOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -261,7 +261,7 @@ func TestBuildTree_AgainstKitchenSinkFixture(t *testing.T) {
 		t.Fatal("nil root")
 	}
 
-	// The fixture has 7 resource_changes — but ChangedOnly does NOT drop
+	// The fixture has 7 resource_changes — the default no-op filter does NOT drop
 	// the read action (data.azurerm_client_config); it drops no-ops only.
 	// Expect 7 Resource nodes reachable from root.
 	resCount := 0

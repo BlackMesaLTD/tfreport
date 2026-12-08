@@ -165,7 +165,7 @@ func actionCountsFingerprint(r *core.Report) string {
 
 // summarizeActions renders a compact action-count summary for a single report.
 func summarizeActions(r *core.Report) string {
-	return actionSummaryLine(r.ActionCounts)
+	return changeSummaryLine(r.ActionCounts, r.StateOpCounts)
 }
 
 // truncLabels joins labels with commas, capping the displayed count at max

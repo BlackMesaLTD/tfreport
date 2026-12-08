@@ -6,6 +6,15 @@
 {{/* block: summary_table */}}
 {{ .SummaryTable }}
 
+{{/* block: state_changes */}}
+{{- with state_changes }}
+<details><summary>Terraform-only changes (what Terraform tracks, not the infrastructure)</summary>
+
+{{ . }}
+
+</details>
+
+{{ end -}}
 ---
 
 {{/* block: instance_detail */}}

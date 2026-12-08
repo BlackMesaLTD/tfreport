@@ -838,7 +838,7 @@ func reportColumns() map[string]tableColumn {
 				if r == nil {
 					return ""
 				}
-				return actionSummaryLine(r.ActionCounts)
+				return changeSummaryLine(r.ActionCounts, r.StateOpCounts)
 			},
 		},
 		"add": {

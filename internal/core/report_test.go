@@ -13,7 +13,7 @@ func TestGenerateReport(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	report, err := GenerateReport(data, ReportOptions{ChangedOnly: true})
+	report, err := GenerateReport(data, ReportOptions{})
 	if err != nil {
 		t.Fatalf("GenerateReport: %v", err)
 	}
@@ -182,7 +182,7 @@ func TestLabelRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	report, err := GenerateReport(data, ReportOptions{ChangedOnly: true})
+	report, err := GenerateReport(data, ReportOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -218,7 +218,7 @@ func TestCustomRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	report, err := GenerateReport(data, ReportOptions{ChangedOnly: true})
+	report, err := GenerateReport(data, ReportOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -268,7 +268,7 @@ func TestCustomBackwardCompat(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	report, err := GenerateReport(data, ReportOptions{ChangedOnly: true})
+	report, err := GenerateReport(data, ReportOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -304,7 +304,7 @@ func TestSensitiveRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	report, err := GenerateReport(data, ReportOptions{ChangedOnly: false})
+	report, err := GenerateReport(data, ReportOptions{IncludeNoOp: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -416,7 +416,7 @@ func TestPreservedRoundTrip(t *testing.T) {
 
 	var warnings []string
 	report, err := GenerateReport(data, ReportOptions{
-		ChangedOnly:        false,
+		IncludeNoOp:        true,
 		PreserveAttributes: []string{"id", "location", "password", "tags.env", "tags.secret_key"},
 		Warn:               func(m string) { warnings = append(warnings, m) },
 	})
@@ -541,7 +541,7 @@ func TestLabelBackwardCompat(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	report, err := GenerateReport(data, ReportOptions{ChangedOnly: true})
+	report, err := GenerateReport(data, ReportOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}

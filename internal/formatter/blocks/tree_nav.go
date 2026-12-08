@@ -112,5 +112,5 @@ func moduleInstanceActionSummary(n *core.Node) string {
 	if n == nil {
 		return ""
 	}
-	return actionSummaryLine(n.Agg.ActionCounts)
+	return changeSummaryLine(n.Agg.ActionCounts, n.Agg.StateOpCounts)
 }

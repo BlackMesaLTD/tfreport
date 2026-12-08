@@ -311,6 +311,7 @@ type moduleTypeRow struct {
 	total        int
 	read         int
 	actionCounts map[core.Action]int
+	stateOps     map[core.StateOp]int
 	maxImpact    core.Impact
 }
 
@@ -337,7 +338,7 @@ func renderModuleTypeRow(row *moduleTypeRow, col string) string {
 	case "resources":
 		return fmt.Sprintf("%d", row.total-row.read)
 	case "actions":
-		return actionBreakdownEmoji(row.actionCounts)
+		return changeBreakdownEmoji(row.actionCounts, row.stateOps)
 	}
 	return ""
 }
@@ -382,6 +383,12 @@ func renderModuleTypeTable(ctx *BlockContext, columns []string, hideEmpty bool, 
 		}
 		rr.instances[inst] = struct{}{}
 
+		for op, c := range mg.StateOpCounts {
+			if rr.stateOps == nil {
+				rr.stateOps = map[core.StateOp]int{}
+			}
+			rr.stateOps[op] += c
+		}
 		for a, c := range mg.ActionCounts {
 			if a == core.ActionRead {
 				rr.read += c
@@ -466,7 +473,7 @@ func renderModuleRow(mg core.ModuleGroup, col string) string {
 	case "resources":
 		return fmt.Sprintf("%d", len(mg.Changes))
 	case "actions":
-		return actionSummaryLine(mg.ActionCounts)
+		return changeSummaryLine(mg.ActionCounts, mg.StateOpCounts)
 	}
 	return ""
 }
@@ -541,7 +548,7 @@ func renderSubscriptionRow(r *core.Report, col string) string {
 	case "impact_plain":
 		return string(r.MaxImpact)
 	case "actions":
-		return actionSummaryLine(r.ActionCounts)
+		return changeSummaryLine(r.ActionCounts, r.StateOpCounts)
 	case "add":
 		return fmt.Sprintf("%d", r.ActionCounts[core.ActionCreate])
 	case "update":

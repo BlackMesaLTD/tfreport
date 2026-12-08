@@ -29,10 +29,14 @@ inputs:
   config:
     description: "Path to .tfreport.yml config file (applied to the JSON export)"
     required: false
-  changed-only:
-    description: "Export only changed resources"
+  include-noop:
+    description: "Keep plain no-ops (resources with nothing to change) in the report. Excluded by default; imports, moves and forgets are always kept."
     required: false
-    default: "true"
+    default: "false"
+  changed-only:
+    description: "Deprecated since v0.5.0 — plain no-ops are excluded by default. 'true' has no effect (tfreport logs a warning); 'false' maps to include-noop: true."
+    required: false
+    default: ""
   custom:
     description: |
       Custom metadata to attach to the exported report, one `key: value` per
@@ -148,6 +152,7 @@ runs:
         INPUT_LABEL: ${{ inputs.label }}
         INPUT_CONFIG: ${{ inputs.config }}
         INPUT_CHANGED_ONLY: ${{ inputs.changed-only }}
+        INPUT_INCLUDE_NOOP: ${{ inputs.include-noop }}
         INPUT_ARTIFACT_NAME: ${{ inputs.artifact-name }}
         INPUT_CUSTOM: ${{ inputs.custom }}
         INPUT_PRESERVE: ${{ inputs.preserve_attributes }}
@@ -177,9 +182,12 @@ runs:
         if [ -n "$INPUT_CONFIG" ]; then
           ARGS+=(--config "$INPUT_CONFIG")
         fi
-        if [ "$INPUT_CHANGED_ONLY" = "true" ]; then
-          ARGS+=(--changed-only)
-        fi
+        mapfile -t NOOP_ARGS < <(
+          TFREPORT_INPUT_INCLUDE_NOOP="$INPUT_INCLUDE_NOOP" \
+          TFREPORT_INPUT_CHANGED_ONLY="$INPUT_CHANGED_ONLY" \
+          bash "$GITHUB_ACTION_PATH/../../../scripts/parse-noop-input.sh"
+        )
+        ARGS+=("${NOOP_ARGS[@]}")
 
         # Translate the YAML-block `custom:` input into repeated --custom flags.
         mapfile -t CUSTOM_ARGS < <(
