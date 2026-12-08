@@ -17,6 +17,15 @@
 - ⚠️ 1 virtual network updated: address_space, tags
 
 
+## Terraform-only changes
+
+These change what Terraform tracks, not the infrastructure.
+
+| Change | Resource | Detail |
+|---|---|---|
+| 📥 imported | `module.dns.azurerm_private_dns_zone.internal` | existing `/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-dns/providers/Microsoft.Network/privateDnsZones/internal.example.com` |
+
+
 ## Modules
 
 ### ✅ **(root)** (2 resources: 1 create, 1 read)
@@ -34,7 +43,7 @@
 | `azurerm_network_interface.vm` | ❗ replace | ip_configuration |
 
 
-### ✅ **dns** (1 resources: 1 create)
+### ✅ **dns** (1 resources: 1 create · 1 imported)
 
 | Resource | Action | Changed Attributes |
 |---|---|---|

@@ -150,6 +150,8 @@ output:
     github-pr-comment:
       sections:
         hide: [footer]              # drop named sections from default template
+                                    # (names include state_changes — the
+                                    #  Terraform-only changes section)
       code_format: plain            # override output.code_format for this target
     github-step-summary:
       template_file: ./my-template.tmpl   # replace default with external template

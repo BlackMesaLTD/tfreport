@@ -140,3 +140,54 @@ func TestCloudName(t *testing.T) {
 		}
 	}
 }
+
+func TestGenerateReport_DefaultExcludesPlainNoOps(t *testing.T) {
+	def := generateStateOpsReport(t, true)
+	keep := generateStateOpsReport(t, false)
+	if def.TotalResources != 11 || keep.TotalResources != 12 {
+		t.Errorf("TotalResources default=%d include-noop=%d, want 11/12", def.TotalResources, keep.TotalResources)
+	}
+	if keep.ActionCounts[ActionNoOp] != 7 || def.ActionCounts[ActionNoOp] != 6 {
+		t.Errorf("no-op counts default=%d include-noop=%d (state-only no-ops stay)", def.ActionCounts[ActionNoOp], keep.ActionCounts[ActionNoOp])
+	}
+}
+
+func TestFilterReportable(t *testing.T) {
+	r := generateStateOpsReport(t, false) // with the plain no-op
+	data, err := MarshalReport(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := UnmarshalReport(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := FilterReportable(loaded); n != 1 {
+		t.Fatalf("dropped %d, want 1", n)
+	}
+	want := generateStateOpsReport(t, true)
+	if loaded.TotalResources != want.TotalResources || !reflect.DeepEqual(loaded.ActionCounts, want.ActionCounts) {
+		t.Errorf("after filter: total=%d counts=%v, want total=%d counts=%v",
+			loaded.TotalResources, loaded.ActionCounts, want.TotalResources, want.ActionCounts)
+	}
+	if !reflect.DeepEqual(loaded.StateOpCounts, want.StateOpCounts) || loaded.PlainNoOpsDropped != 1 {
+		t.Errorf("state ops %v dropped %d", loaded.StateOpCounts, loaded.PlainNoOpsDropped)
+	}
+	if n := FilterReportable(loaded); n != 0 {
+		t.Errorf("second pass dropped %d, want 0", n)
+	}
+}
+
+func TestFilterReportable_RemovesEmptyGroups(t *testing.T) {
+	r := &Report{ModuleGroups: []ModuleGroup{
+		{Path: "module.a", Changes: []ResourceChange{{Address: "module.a.x.y", Action: ActionNoOp}}},
+		{Path: "module.b", Changes: []ResourceChange{{Address: "module.b.x.y", Action: ActionUpdate, Impact: ImpactMedium}}},
+	}, TotalResources: 2, ActionCounts: map[Action]int{ActionNoOp: 1, ActionUpdate: 1}}
+	FilterReportable(r)
+	if len(r.ModuleGroups) != 1 || r.ModuleGroups[0].Path != "module.b" || r.TotalResources != 1 || r.MaxImpact != ImpactMedium {
+		t.Errorf("got groups=%d total=%d max=%q", len(r.ModuleGroups), r.TotalResources, r.MaxImpact)
+	}
+	if FilterReportable(nil) != 0 {
+		t.Error("nil report")
+	}
+}

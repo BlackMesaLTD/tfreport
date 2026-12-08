@@ -24,6 +24,49 @@ func actionSummaryLine(counts map[core.Action]int) string {
 	return strings.Join(parts, ", ")
 }
 
+// changeSummaryLine is actionSummaryLine plus imports and moves, which carry
+// no action of their own: "1 create, 2 update · 3 imported, 2 moved".
+// Forgets are already an action ("1 forget"). A group whose only changes are
+// Terraform-only reads "2 moved" instead of an empty cell.
+func changeSummaryLine(counts map[core.Action]int, ops map[core.StateOp]int) string {
+	line := actionSummaryLine(counts)
+	extras := stateOpExtras(ops, "imported", "moved")
+	switch {
+	case extras == "":
+		return line
+	case line == "":
+		return extras
+	}
+	return line + " · " + extras
+}
+
+// changeBreakdownEmoji is actionBreakdownEmoji plus "📥 N imported" /
+// "↪️ N moved", for emoji-style cells.
+func changeBreakdownEmoji(counts map[core.Action]int, ops map[core.StateOp]int) string {
+	parts := []string{}
+	if b := actionBreakdownEmoji(counts); b != "" {
+		parts = append(parts, b)
+	}
+	if n := ops[core.StateOpImport]; n > 0 {
+		parts = append(parts, fmt.Sprintf("%s %d imported", core.StateOpEmoji(core.StateOpImport), n))
+	}
+	if n := ops[core.StateOpMove]; n > 0 {
+		parts = append(parts, fmt.Sprintf("%s %d moved", core.StateOpEmoji(core.StateOpMove), n))
+	}
+	return strings.Join(parts, " · ")
+}
+
+func stateOpExtras(ops map[core.StateOp]int, importWord, moveWord string) string {
+	var parts []string
+	if n := ops[core.StateOpImport]; n > 0 {
+		parts = append(parts, fmt.Sprintf("%d %s", n, importWord))
+	}
+	if n := ops[core.StateOpMove]; n > 0 {
+		parts = append(parts, fmt.Sprintf("%d %s", n, moveWord))
+	}
+	return strings.Join(parts, ", ")
+}
+
 // actionsWorstFirst returns every registry action except no-op and read,
 // most severe first (replace, delete, update, create, forget).
 func actionsWorstFirst() []core.Action {

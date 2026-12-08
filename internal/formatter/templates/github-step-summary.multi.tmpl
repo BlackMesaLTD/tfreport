@@ -4,6 +4,15 @@
 {{/* block: cross_sub_table */}}
 {{ .CrossSubTable }}
 
+{{/* block: state_changes */}}
+{{- with state_changes "columns" "subscription,change,address,detail" }}
+### Terraform-only changes
+
+These change what Terraform tracks, not the infrastructure.
+
+{{ . }}
+
+{{ end -}}
 {{/* block: per_report */}}
 {{ range $r := .Reports }}
 {{ per_report "report" $r }}

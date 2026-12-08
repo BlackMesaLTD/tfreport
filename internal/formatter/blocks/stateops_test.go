@@ -288,3 +288,26 @@ func TestGlossary_StateOps(t *testing.T) {
 		}
 	}
 }
+
+func TestChangeSummaryLine(t *testing.T) {
+	cases := []struct {
+		counts map[core.Action]int
+		ops    map[core.StateOp]int
+		line   string
+		emoji  string
+	}{
+		{map[core.Action]int{core.ActionCreate: 1}, nil, "1 create", "✅ 1 create"},
+		{map[core.Action]int{core.ActionNoOp: 2}, map[core.StateOp]int{core.StateOpMove: 2}, "2 moved", "↪️ 2 moved"},
+		{map[core.Action]int{core.ActionUpdate: 1, core.ActionNoOp: 1}, map[core.StateOp]int{core.StateOpImport: 2}, "1 update · 2 imported", "⚠️ 1 update · 📥 2 imported"},
+		{map[core.Action]int{core.ActionForget: 1}, map[core.StateOp]int{core.StateOpForget: 1}, "1 forget", "📤 1 forget"},
+		{nil, nil, "", ""},
+	}
+	for _, c := range cases {
+		if got := changeSummaryLine(c.counts, c.ops); got != c.line {
+			t.Errorf("changeSummaryLine(%v,%v) = %q, want %q", c.counts, c.ops, got, c.line)
+		}
+		if got := changeBreakdownEmoji(c.counts, c.ops); got != c.emoji {
+			t.Errorf("changeBreakdownEmoji(%v,%v) = %q, want %q", c.counts, c.ops, got, c.emoji)
+		}
+	}
+}

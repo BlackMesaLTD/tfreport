@@ -365,11 +365,20 @@ Flags:
                                  When set, preserve regions carry prior content forward.
                                  Use `-` for stdin. See docs/state-preservation.md.
   -c, --config string            path to .tfreport.yml config file
-      --changed-only             show only changed resources (exclude no-ops)
+      --include-noop             keep plain no-ops (resources with nothing to change); excluded by default
+      --changed-only             deprecated: no-op exclusion is now the default; accepted, does nothing, warns
   -q, --quiet                    suppress non-essential output (the stderr summary line)
   -v, --version                  version for tfreport
   -h, --help                     help for tfreport
 ```
+
+**Plain no-ops are excluded by default** — resources Terraform will leave
+untouched never appear in reports or counts. Imports, moves, forgets and
+data-source reads are always kept. `--include-noop` brings plain no-ops
+back; `--report-file` input is filtered the same way, so reports exported
+by older tfreport versions render with the same totals. The composite
+actions take `include-noop: true`; their `changed-only` input is deprecated
+(`true` does nothing, `false` maps to `include-noop: true`).
 
 When building from a plan, tfreport writes one summary line to stderr —
 reportable resources, plain no-ops, and Terraform-only changes — plus a

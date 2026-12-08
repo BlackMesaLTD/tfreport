@@ -29,13 +29,13 @@ func loadStateOpsChanges(t *testing.T) map[string]ResourceChange {
 	return byAddr
 }
 
-func generateStateOpsReport(t *testing.T, changedOnly bool) *Report {
+func generateStateOpsReport(t *testing.T, changedOnly bool) *Report { // changedOnly=false keeps plain no-ops
 	t.Helper()
 	data, err := os.ReadFile(stateOpsFixture)
 	if err != nil {
 		t.Fatalf("reading fixture: %v", err)
 	}
-	r, err := GenerateReport(data, ReportOptions{ChangedOnly: changedOnly})
+	r, err := GenerateReport(data, ReportOptions{IncludeNoOp: !changedOnly})
 	if err != nil {
 		t.Fatalf("GenerateReport: %v", err)
 	}

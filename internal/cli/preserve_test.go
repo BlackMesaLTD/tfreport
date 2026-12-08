@@ -115,6 +115,7 @@ func TestExecute_previousBodyRoundTrip(t *testing.T) {
 		flagReportFiles = nil
 		flagCustom = nil
 		flagChangedOnly = false
+		flagIncludeNoOp = false
 		flagQuiet = false
 	}()
 

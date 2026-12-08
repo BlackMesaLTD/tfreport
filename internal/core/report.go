@@ -11,9 +11,9 @@ func GenerateReport(planJSON []byte, opts ReportOptions) (*Report, error) {
 		return nil, err
 	}
 
-	// Step 2: Filter plain no-ops if requested
+	// Step 2: Filter plain no-ops unless asked to keep them
 	planned := len(changes)
-	if opts.ChangedOnly {
+	if !opts.IncludeNoOp {
 		changes = filterChanged(changes)
 	}
 	plainNoOpsDropped := planned - len(changes)
@@ -119,7 +119,10 @@ func GenerateReport(planJSON []byte, opts ReportOptions) (*Report, error) {
 
 // ReportOptions configures the report generation pipeline.
 type ReportOptions struct {
-	ChangedOnly         bool
+	// IncludeNoOp keeps plain no-ops (nothing changes, no state operation)
+	// in the report. The zero value drops them; moves, imports, forgets and
+	// data-source reads are always kept.
+	IncludeNoOp         bool
 	ImpactOverrides     map[Action]Impact
 	AttributeResolver   AttributeResolver
 	ModuleDescriptions  map[string]string
@@ -173,6 +176,45 @@ func deduplicateKeyChanges(entries []KeyChange) []KeyChange {
 // filterChanged drops plain no-ops (nothing changes, no state operation).
 // Moves, imports, forgets and data-source reads are kept — see
 // ResourceChange.IsReportable.
+// FilterReportable drops plain no-ops from a report that was built without
+// the filter — typically one loaded from JSON exported by tfreport ≤ v0.4.x
+// or with --include-noop. Recomputes action counts, totals and state-op
+// counts; removes module groups left empty. Returns how many were dropped
+// (also added to r.PlainNoOpsDropped).
+func FilterReportable(r *Report) int {
+	if r == nil {
+		return 0
+	}
+	dropped := 0
+	groups := r.ModuleGroups[:0]
+	for _, g := range r.ModuleGroups {
+		kept := filterChanged(g.Changes)
+		dropped += len(g.Changes) - len(kept)
+		if len(kept) == 0 {
+			continue
+		}
+		g.Changes = kept
+		g.ActionCounts = make(map[Action]int)
+		for _, rc := range kept {
+			g.ActionCounts[rc.Action]++
+		}
+		groups = append(groups, g)
+	}
+	if dropped == 0 {
+		return 0
+	}
+	r.ModuleGroups = groups
+	r.ActionCounts = TotalActionCounts(groups)
+	r.TotalResources = 0
+	for _, c := range r.ActionCounts {
+		r.TotalResources += c
+	}
+	r.MaxImpact = MaxImpactOverall(groups)
+	r.PlainNoOpsDropped += dropped
+	RefreshStateOpCounts(r)
+	return dropped
+}
+
 func filterChanged(changes []ResourceChange) []ResourceChange {
 	var filtered []ResourceChange
 	for _, rc := range changes {

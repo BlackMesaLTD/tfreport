@@ -1324,6 +1324,15 @@ to navigate the source tree to remember what the defaults look like.
 {{/* block: key_changes */}}
 {{ .KeyChanges }}
 
+{{/* block: state_changes */}}
+{{- with state_changes }}
+## Terraform-only changes
+
+These change what Terraform tracks, not the infrastructure.
+
+{{ . }}
+
+{{ end -}}
 {{/* block: module_details */}}
 ## Modules
 
@@ -1345,6 +1354,15 @@ to navigate the source tree to remember what the defaults look like.
 {{/* block: key_changes */}}
 {{ .KeyChanges }}
 
+{{/* block: state_changes */}}
+{{- with state_changes }}
+### Terraform-only changes
+
+These change what Terraform tracks, not the infrastructure.
+
+{{ . }}
+
+{{ end -}}
 {{/* block: module_details */}}
 {{ module_details }}
 
@@ -1361,6 +1379,15 @@ to navigate the source tree to remember what the defaults look like.
 {{/* block: key_changes */}}
 {{ .KeyChanges }}
 
+{{/* block: state_changes */}}
+{{- with state_changes }}
+### Terraform-only changes
+
+These change what Terraform tracks, not the infrastructure.
+
+{{ . }}
+
+{{ end -}}
 {{/* block: module_details */}}
 {{ module_details }}
 
@@ -1379,6 +1406,15 @@ to navigate the source tree to remember what the defaults look like.
 {{/* block: summary_table */}}
 {{ .SummaryTable }}
 
+{{/* block: state_changes */}}
+{{- with state_changes }}
+<details><summary>Terraform-only changes (what Terraform tracks, not the infrastructure)</summary>
+
+{{ . }}
+
+</details>
+
+{{ end -}}
 ---
 
 {{/* block: instance_detail */}}
@@ -1391,6 +1427,12 @@ to navigate the source tree to remember what the defaults look like.
 Multi-report variants (`*.multi.tmpl`) exist for every target; they iterate
 `{{ range $r := .Reports }}` and use `{{ .CrossSubTable }}` /
 `{{ .DeployChecklist }}` at the top.
+
+Every default template (single and multi) has a `state_changes` section
+listing imports, moves and forgets; it renders nothing — not even a
+heading — when the plan has none. Multi-report templates add a
+`subscription` column. If your config uses an allow-list
+(`sections.show: [...]`), add `state_changes` to keep it.
 
 ---
 
@@ -1416,7 +1458,7 @@ empty strings for empty data instead of wrapping sections in `{{ if }}`.
 Block names in `sections.show` / `sections.hide` must match exactly one of:
 `title`, `plan_counts`, `key_changes`, `summary_table`, `module_details`,
 `instance_detail`, `deploy_checklist`, `changed_resources_table`,
-`text_plan`, `footer`.
+`text_plan`, `state_changes`, `cross_sub_table`, `per_report`, `footer`.
 
 Unknown names are silently ignored so configs stay forward-compatible when
 new blocks are added.
@@ -1425,5 +1467,5 @@ new blocks are added.
 
 The `json` target is the canonical tfreport interchange format — its
 structure is stable so other tools can consume it. You can still filter
-what ends up in the report (e.g. via `--changed-only`), but you can't
+what ends up in the report (e.g. via `--include-noop`), but you can't
 override how it's serialized.

@@ -172,7 +172,7 @@ var moduleColumns = map[string]moduleColumn{
 	"actions": {
 		heading: "Actions",
 		render: func(mg core.ModuleGroup, _ *core.Report, _ string) string {
-			return actionSummaryLine(mg.ActionCounts)
+			return changeSummaryLine(mg.ActionCounts, mg.StateOpCounts)
 		},
 	},
 	"impact": {

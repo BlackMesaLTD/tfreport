@@ -175,8 +175,9 @@ func loadInspectReport(cfg config.Config, configPath string, args []string, noCa
 			return nil, fmt.Errorf("parsing report %s: %w", jsonPath, err)
 		}
 		warnNewerSchema(os.Stderr, jsonPath, report)
+		core.FilterReportable(report)
 	case "plan":
-		report, err = buildReportFromBytes(cfg, data, textPath, true, nil)
+		report, err = buildReportFromBytes(cfg, data, textPath, false, nil)
 		if err != nil {
 			return nil, err
 		}
@@ -197,7 +198,7 @@ func loadInspectReport(cfg config.Config, configPath string, args []string, noCa
 			return nil, err
 		}
 		tmp.Close()
-		report, err = buildReportFromBytes(cfg, planJSON, tmp.Name(), true, nil)
+		report, err = buildReportFromBytes(cfg, planJSON, tmp.Name(), false, nil)
 		if err != nil {
 			return nil, err
 		}

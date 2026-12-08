@@ -11,7 +11,16 @@ Plan: 2 to add, 2 to change, 1 to destroy, 1 to replace, 1 to read. Terraform-on
 | identity | 1 | 1 | ⚠️ 1 update |
 | platform | 1 | 1 | ⚠️ 1 update |
 | (root) | 1 | 1 | ✅ 1 create |
-| dns | 1 | 1 | ✅ 1 create |
+| dns | 1 | 1 | ✅ 1 create · 📥 1 imported |
+
+
+<details><summary>Terraform-only changes (what Terraform tracks, not the infrastructure)</summary>
+
+| Change | Resource | Detail |
+|---|---|---|
+| 📥 imported | `module.dns.azurerm_private_dns_zone.internal` | existing `/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-dns/providers/Microsoft.Network/privateDnsZones/internal.example.com` |
+
+</details>
 
 ---
 

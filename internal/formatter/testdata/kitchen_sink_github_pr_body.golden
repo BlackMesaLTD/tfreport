@@ -6,7 +6,7 @@
 |---|---|---|
 | (root) | 2 | 1 create, 1 read |
 | compute | 1 | 1 replace |
-| dns | 1 | 1 create |
+| dns | 1 | 1 create · 1 imported |
 | identity | 1 | 1 update |
 | legacy | 1 | 1 delete |
 | vnet | 1 | 1 update |
@@ -21,6 +21,15 @@
 - ⚠️ Access_policy updates across 1 key vault
 - ❗ Removing route table: rt-old
 - ⚠️ 1 virtual network updated: address_space, tags
+
+
+### Terraform-only changes
+
+These change what Terraform tracks, not the infrastructure.
+
+| Change | Resource | Detail |
+|---|---|---|
+| 📥 imported | `module.dns.azurerm_private_dns_zone.internal` | existing `/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-dns/providers/Microsoft.Network/privateDnsZones/internal.example.com` |
 
 
 <details><summary>✅ **(root)** (2 resources: 1 create, 1 read)</summary>
@@ -40,7 +49,7 @@
 
 </details>
 
-<details><summary>✅ **dns** (1 resources: 1 create)</summary>
+<details><summary>✅ **dns** (1 resources: 1 create · 1 imported)</summary>
 
 | Resource | Action | Changed Attributes |
 |---|---|---|

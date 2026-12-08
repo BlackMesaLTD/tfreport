@@ -16,7 +16,7 @@ func loadStateOpsReport(t *testing.T) *core.Report {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r, err := core.GenerateReport(data, core.ReportOptions{ChangedOnly: true})
+	r, err := core.GenerateReport(data, core.ReportOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -7,6 +7,15 @@
 {{/* block: key_changes */}}
 {{ .KeyChanges }}
 
+{{/* block: state_changes */}}
+{{- with state_changes }}
+### Terraform-only changes
+
+These change what Terraform tracks, not the infrastructure.
+
+{{ . }}
+
+{{ end -}}
 {{/* block: module_details */}}
 {{ module_details }}
 

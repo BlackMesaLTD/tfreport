@@ -32,7 +32,8 @@ var (
 	flagLabel            string
 	flagCustom           []string
 	flagPreserve         []string
-	flagChangedOnly      bool
+	flagChangedOnly      bool // deprecated: plain no-ops are excluded by default
+	flagIncludeNoOp      bool
 	flagQuiet            bool
 	flagPreviousBodyFile string
 )
@@ -73,7 +74,8 @@ func init() {
 	rootCmd.Flags().StringVar(&flagLabel, "label", "", "subscription/environment label (stored in JSON export)")
 	rootCmd.Flags().StringArrayVar(&flagCustom, "custom", nil, "custom key=value metadata (repeatable). Accessible in templates as {{ $r.Custom.<key> }}")
 	rootCmd.Flags().StringArrayVar(&flagPreserve, "preserve", nil, "attribute path to preserve on each resource (repeatable). Dotted paths walk nested maps. Sensitive-marked attrs are never preserved. Accessible as {{ $rc.Preserved.<path> }}")
-	rootCmd.Flags().BoolVar(&flagChangedOnly, "changed-only", false, "show only changed resources (exclude no-ops)")
+	rootCmd.Flags().BoolVar(&flagIncludeNoOp, "include-noop", false, "keep plain no-ops (resources with nothing to change) in the report; excluded by default")
+	rootCmd.Flags().BoolVar(&flagChangedOnly, "changed-only", false, "deprecated: plain no-ops are now excluded by default; this flag does nothing")
 	rootCmd.Flags().BoolVarP(&flagQuiet, "quiet", "q", false, "suppress non-essential output")
 	rootCmd.Flags().StringVar(&flagPreviousBodyFile, "previous-body-file", "", "path to the previously-rendered body (e.g. fetched PR body). Use `-` for stdin. When set, preserve regions carry their prior contents forward.")
 }
@@ -93,6 +95,9 @@ func run(cmd *cobra.Command, args []string) error {
 	cfg, configDir, err := config.Load(flagConfig)
 	if err != nil {
 		return fmt.Errorf("loading config: %w", err)
+	}
+	if err := checkNoOpFlags(os.Stderr, flagChangedOnly, flagIncludeNoOp); err != nil {
+		return err
 	}
 	if keys := cfg.UnknownImpactDefaultKeys(); len(keys) > 0 {
 		fmt.Fprintf(os.Stderr, "warning: impact_defaults: ignoring unknown action key(s) %s (valid: create, update, delete, replace, forget, read)\n", strings.Join(keys, ", "))
@@ -446,7 +451,24 @@ func loadReport(path string) (*core.Report, error) {
 		return nil, fmt.Errorf("parsing report file: %w", err)
 	}
 	warnNewerSchema(os.Stderr, path, report)
+	// Reports exported by tfreport ≤ v0.4.x (or with --include-noop) carry
+	// plain no-ops; drop them here so totals match a fresh plan render.
+	if !flagIncludeNoOp {
+		core.FilterReportable(report)
+	}
 	return report, nil
+}
+
+// checkNoOpFlags validates the no-op flags: --changed-only is deprecated
+// (its behaviour is the default) and contradicts --include-noop.
+func checkNoOpFlags(w io.Writer, changedOnly, includeNoOp bool) error {
+	if changedOnly && includeNoOp {
+		return fmt.Errorf("--changed-only and --include-noop contradict each other; drop --changed-only (plain no-ops are excluded by default)")
+	}
+	if changedOnly {
+		fmt.Fprintln(w, "warning: --changed-only is deprecated — plain no-ops are now excluded by default; remove the flag (use --include-noop to keep them)")
+	}
+	return nil
 }
 
 // warnNewerSchema flags a report exported by a newer tfreport: it may carry
@@ -463,7 +485,7 @@ func buildReportFromPlan(cfg config.Config) (*core.Report, error) {
 	if err != nil {
 		return nil, fmt.Errorf("reading plan JSON: %w", err)
 	}
-	report, err := buildReportFromBytes(cfg, planJSON, flagTextPlanFile, flagChangedOnly, flagPreserve)
+	report, err := buildReportFromBytes(cfg, planJSON, flagTextPlanFile, flagIncludeNoOp, flagPreserve)
 	if err != nil {
 		return nil, err
 	}
@@ -529,13 +551,13 @@ func reportDiagnostics(w io.Writer, r *core.Report, textPlanGiven, quiet bool) {
 
 // buildReportFromBytes runs the full plan pipeline over plan JSON bytes plus
 // an optional text plan file. Shared by the root render path and `inspect`.
-func buildReportFromBytes(cfg config.Config, planJSON []byte, textPlanFile string, changedOnly bool, preserve []string) (*core.Report, error) {
+func buildReportFromBytes(cfg config.Config, planJSON []byte, textPlanFile string, includeNoOp bool, preserve []string) (*core.Report, error) {
 	if !json.Valid(planJSON) {
 		return nil, fmt.Errorf("input is not valid JSON")
 	}
 
 	opts := core.ReportOptions{
-		ChangedOnly:        changedOnly,
+		IncludeNoOp:        includeNoOp,
 		ImpactOverrides:    cfg.ImpactOverrides(),
 		PreserveAttributes: resolvePreserveAttributes(preserve, cfg.Output.PreserveAttributes),
 		Warn: func(msg string) {
