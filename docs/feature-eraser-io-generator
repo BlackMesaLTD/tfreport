@@ -1,0 +1,24 @@
+New feature:
+
+Graphing terraform changes for things like mermaid (github) and eraser.io.
+
+Idea is simple really:
+
+we already intercept create modify destroy flags and rewrite them for tfreport output.
+
+This is similar:
+
+We're going to modules the container, and if modules have links (i.e. bootstrap to vnet) - then links are created between them.
+
+There will be 2 base design type diagrams. One collapsed (just module name / type icon), and one expanded (modules are containers with type icon, but each resource is also inside. A container if it's a module, or type icon if it's a base resource)
+
+Then there will be plan diagrams.
+
+We can have 2 types:
+- Expand on the base diagram (collapsed by default, and only highlighting changed resources inside the container.)
+
+i.e. module.1 unchanged (just icon) - module.2 where a new subnet is created, and nsg updated (module container, with grey unchanged resources, green subnet icon, amber nsg icon)
+
+- Just the changes in the affected modules
+
+i.e. only module.2 from the above example is visible, all no-op is not (imports need a decision)
