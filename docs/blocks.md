@@ -48,6 +48,7 @@ Conditional callout line. Returns empty when no trigger matches — safe to incl
 | `icon` | `string` | (style-derived) | Override the leading emoji. |
 | `if_impact` | `csv` | (none) | Fire when any report's MaxImpact is in the set (e.g. `critical,high`). |
 | `if_action_gt` | `csv` | (none) | Flat `action:N,action:N` syntax. Fire when action_count(action) > N. |
+| `if_state_op` | `csv` | (none) | Fire when any report carries a listed Terraform-only change: `import`, `move`, `forget`. |
 | `show_if` | `string` | (none) | HCL predicate evaluated per Report with `self` bound to the Report tree root. Fires when any report's evaluation is true. Composes OR with the CSV triggers. Idiomatic: `contains(["critical","high"], self.max_impact)`, `self.action_counts.delete > 0`. |
 
 **Example:**
@@ -78,6 +79,7 @@ Per-resource impact table with pluggable columns and multi-axis filtering.
 | `module_types` | `csv` | (all) | Filter: keep rows whose resolved module type matches. |
 | `resource_types` | `csv` | (all) | Filter: keep rows whose ResourceType matches exactly. |
 | `is_import` | `string` | (both) | `true` keeps only imports, `false` only non-imports, empty keeps both. |
+| `state_op` | `csv` | (none) | Keep resources carrying ANY listed Terraform-only change: `import`, `move`, `forget`. Combine with `actions=all` to include move/import rows with no other action. |
 | `where` | `string` | — | HCL predicate evaluated per resource (`self` bound to the tree node). Composes AND with the CSV filters. Idiomatic for terraform users — e.g. `contains(["critical", "high"], self.impact) && !self.is_import`. See `core.NodeValue` for the `self` field set and `core.DefaultFunctions` for registered functions. |
 | `max` | `int` | 0 (no limit) | Cap number of rows; truncated rows collapse into `… N more resources`. |
 | `changed_attrs_display` | `string` | (cfg.Output.ChangedAttrsDisplay or `dash`) | Render mode for the `changed` column on create/delete rows: `dash` (—), `wordy` (new/removed), `count` (N attrs), `list` (legacy full keys-list). Update/replace always show backticked keys. |
@@ -91,12 +93,15 @@ Per-resource impact table with pluggable columns and multi-axis filtering.
 | `changed` | Changed | Changed attribute keys (backticked, comma-joined). |
 | `force_new` | Force-new | `✓` when any changed attribute is preset-marked force_new; `—` otherwise. Requires ctx.ForceNewResolver. |
 | `impact` | Impact | Impact emoji + level + optional note. |
-| `is_import` | Import | `♻️ yes` for `rc.IsImport=true`; `—` otherwise. |
+| `import_id` | Import ID | Cloud ID being imported; `by identity` for import-by-identity; `—` when not imported. |
+| `is_import` | Import | `📥 yes` for `rc.IsImport=true`; `—` otherwise. |
 | `module` | Module | Module call name (backticked). |
 | `module_type` | Module Type | Resolved module type from source URL. |
 | `name` | Name | Resource display label (pre-computed from Before/After `name` attr). |
 | `notes` | Notes | Config-provided attribute notes for any changed attribute; `—` if none. |
+| `previous_address` | Moved from | Address before a `moved {}` block; `—` when not moved. |
 | `resource_type` | Resource | Display name for the resource type (e.g. `subnet`). |
+| `state_op` | Terraform-only | Terraform-only changes: `📤 no longer managed`, `↪️ moved`, `📥 imported`; `—` when none. |
 
 
 ### `deploy_checklist`
@@ -114,7 +119,7 @@ GitHub task-list checkboxes, one per report. Degenerates to a single item in sin
 
 | ID | Heading | Description |
 |----|---------|-------------|
-| `actions` | Actions | Action-summary line (e.g. `1 create, 2 update, 1 delete`). |
+| `actions` | Actions | Action-summary line (e.g. `1 create, 2 update, 1 delete`), then `; Terraform-only: 2 import, 1 move` when the report has imports, moves or forgets. |
 | `impact` | Impact | `(r.MaxImpact)` in parentheses. |
 | `key_changes_count` | Key Changes | `N key changes` where N = len(r.KeyChanges). |
 | `subscription` | Subscription | Report label (or `default`) in bold. |
@@ -167,13 +172,13 @@ Opt-in blockquote defining tfreport's action + impact vocabulary. Never in defau
 
 | Name | Type | Default | Description |
 |------|------|---------|-------------|
-| `include` | `csv` | actions,impacts | Which sections to render. Any subset of `actions`, `impacts`, `imports`. |
+| `include` | `csv` | actions,impacts | Which sections to render. Any subset of `actions`, `impacts`, `state_ops` (imports / moves / forgets), `imports`. |
 | `level` | `string` | beginner | `beginner` (verbose explanations) or `intermediate` (compact). |
 
 
 ### `imports_list`
 
-Enumerates resources with `IsImport=true` across all module groups. Bulleted list by default; table with pluggable columns when `format=table` (delegates to the shared `table` renderer).
+Enumerates resources with `IsImport=true` across all module groups. Bulleted list by default; table with pluggable columns when `format=table` (delegates to the shared `table` renderer). For imports, moves and forgets together use `state_changes`.
 
 **Args:**
 
@@ -305,14 +310,15 @@ One 'report card' section for a single report. Declarative replacement for the {
 
 ### `plan_counts`
 
-Terraform-style verb summary (`Plan: 1 to add, 2 to change, 1 to destroy.`). Target-agnostic. Empty plan renders `No changes detected.`
+Terraform-style verb summary (`Plan: 1 to add, 2 to change, 1 to destroy.`), followed by `Terraform-only: 2 to import, 3 to rename/move, 1 to stop managing.` when the plan has any imports, moves or forgets. Target-agnostic. A plan with neither renders `No changes detected.`
 
 **Args:**
 
 | Name | Type | Default | Description |
 |------|------|---------|-------------|
 | `report` | `*core.Report` | (current report) | Explicit report to count. Required when iterating `range .Reports` in multi-report mode; pass `$r`. |
-| `include_imports` | `bool` | false | Append `, N imported` when the report has any IsImport=true resources. |
+| `include_state_ops` | `bool` | true | Append the `Terraform-only: …` sentence (imports, moves, forgets). Set `false` for terraform's own line only. |
+| `include_imports` | `bool` | — | Deprecated, ignored: imports are counted by `include_state_ops`. |
 
 
 ### `risk_histogram`
@@ -348,6 +354,49 @@ Per-rule terraform-style diff for block-set resources (NSG security_rule, route-
 |------|------|---------|-------------|
 | `addresses` | `csv` | (all resources with a rule diff) | Restrict to these resource addresses. |
 | `fence` | `string` | (from ctx.Output.CodeFormat) | Override code fence language: `diff`, `hcl`, `terraform`, or any other for plain. |
+
+
+### `state_changes`
+
+Lists Terraform-only changes — imports (`import {}`), moves (`moved {}`) and forgets (`removed {}` with `destroy = false`) — which change what Terraform tracks, not the infrastructure. Rows run forget → move → import; a whole-module move rolls up into one row. Empty when the plan has none.
+
+**Args:**
+
+| Name | Type | Default | Description |
+|------|------|---------|-------------|
+| `kinds` | `csv` | forget,move,import | Which operations to list. |
+| `format` | `string` | table | `table` or `list`. |
+| `columns` | `csv` | change,address,detail | Table-mode columns. |
+| `rollup` | `bool` | true | Collapse a move of ≥ 2 resources between the same two modules into one row. |
+| `max` | `int` | 0 (no limit) | Cap rows; appends `_… and N more_`. |
+
+**Columns** (for the `columns` csv arg):
+
+| ID | Heading | Description |
+|----|---------|-------------|
+| `address` | Resource | Resource address (backticked); for a rolled-up module move, the new module and resource count. |
+| `change` | Change | `📤 no longer managed`, `↪️ moved` or `📥 imported`. |
+| `detail` | Detail | Forget: where the object stays. Move: the previous address (or module). Import: the cloud ID being imported, or `imported by identity`. |
+| `module` | Module | Module path the resource lives in after the change. |
+| `name` | Name | Resource display label. |
+| `resource_type` | Type | Display name for the resource type. |
+| `subscription` | Subscription | Report label (multi-report). |
+
+**Example:**
+
+```tmpl
+{{ state_changes }}
+```
+
+Renders:
+
+```
+| Change | Resource | Detail |
+|---|---|---|
+| 📤 no longer managed | `module.net.azurerm_route_table.legacy` | Terraform stops managing it; it stays in Azure |
+| ↪️ moved | `module.spoke["app"]` (2 resources) | whole module renamed from `module.spoke_old` |
+| 📥 imported | `module.net.azurerm_subnet.legacy` | existing `/subscriptions/…/subnets/snet-legacy` |
+```
 
 
 ### `submodule_group`
@@ -448,7 +497,7 @@ Generic tree-query-backed markdown table. Select nodes via a path, optionally fi
 | `report:impact` | Impact | Worst impact for the report with emoji prefix. |
 | `report:resources` | Resources | `*core.Report.TotalResources` (non-read resource count). |
 | `report:subscription` | Subscription | Report label or `default` when unlabelled. |
-| `resource:action` | Action | Emoji + lowercase action name (create, update, delete, replace, read). |
+| `resource:action` | Action | Emoji + lowercase action name (create, update, delete, replace, forget, read). A resource whose only change is Terraform-only shows it instead (`↪️ moved`, `📥 imported`). |
 | `resource:address` | Address | Full terraform address, rendered as `inline code`. |
 | `resource:impact` | Impact | Emoji + lowercase impact level (critical, high, medium, low, none). |
 

@@ -24,6 +24,10 @@ import (
 //	    `if_action_gt="delete:0,replace:0"` fires when either any delete or
 //	    any replace exists.
 //
+//	if_state_op csv — fire when any report carries a listed Terraform-only
+//	    change: `import`, `move`, `forget`. Example: `if_state_op="forget"`
+//	    flags ownership handovers.
+//
 //	show_if string — HCL predicate evaluated once per report in scope
 //	    with `self` bound to the Report's tree root. Fires when the
 //	    predicate returns true for ANY report (matches the OR semantics
@@ -73,8 +77,12 @@ func (Banner) Render(ctx *BlockContext, args map[string]any) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	stateOpTriggers, err := parseStateOpFilter("banner", ArgCSV(args, "if_state_op"))
+	if err != nil {
+		return "", err
+	}
 
-	hasTriggers := impactTriggers != nil || len(actionGtTriggers) > 0 || showIf != nil
+	hasTriggers := impactTriggers != nil || len(actionGtTriggers) > 0 || showIf != nil || stateOpTriggers != nil
 	fire := !hasTriggers // no triggers → always fire
 
 	if !fire && impactTriggers != nil {
@@ -94,6 +102,15 @@ func (Banner) Render(ctx *BlockContext, args map[string]any) (string, error) {
 			if total > threshold {
 				fire = true
 				break
+			}
+		}
+	}
+	if !fire && stateOpTriggers != nil {
+		for _, r := range allReports(ctx) {
+			for _, op := range stateOpTriggers {
+				if r.StateOpCounts[op] > 0 {
+					fire = true
+				}
 			}
 		}
 	}
@@ -232,6 +249,7 @@ func (Banner) Doc() BlockDoc {
 			{Name: "icon", Type: "string", Default: "(style-derived)", Description: "Override the leading emoji."},
 			{Name: "if_impact", Type: "csv", Default: "(none)", Description: "Fire when any report's MaxImpact is in the set (e.g. `critical,high`)."},
 			{Name: "if_action_gt", Type: "csv", Default: "(none)", Description: "Flat `action:N,action:N` syntax. Fire when action_count(action) > N."},
+			{Name: "if_state_op", Type: "csv", Default: "(none)", Description: "Fire when any report carries a listed Terraform-only change: `import`, `move`, `forget`."},
 			{Name: "show_if", Type: "string", Default: "(none)", Description: "HCL predicate evaluated per Report with `self` bound to the Report tree root. Fires when any report's evaluation is true. Composes OR with the CSV triggers. Idiomatic: `contains([\"critical\",\"high\"], self.max_impact)`, `self.action_counts.delete > 0`."},
 		},
 		Examples: []ExampleDoc{

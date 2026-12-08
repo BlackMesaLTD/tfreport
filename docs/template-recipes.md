@@ -283,7 +283,7 @@ output:
 
         | Category | Count | Action needed |
         |----------|-------|---------------|
-        | ♻️ Imports (state-only) | {{ import_count }} | None — just wires state |
+        | 📥 Imports (state-only) | {{ import_count }} | None — just wires state |
         | 🟡 Real updates | {{ action_count "update" }} | Review each |
         | ❗ Replaces | {{ action_count "replace" }} | ⛔ Review carefully |
 
@@ -670,6 +670,7 @@ calling out:
 | `{{ per_report "report" $r }}` | Renders one "report card" with target-aware wrapping (H2 on markdown, `<details>` on GitHub). | Multi-report templates — replaces the `{{ range .Reports }}<details>…{{ end }}` hand-roll. |
 | `{{ banner if_impact="…" style="alert" text="…" }}` | Conditional callout; emits empty when triggers miss. | Any recipe that wanted a one-line warning/confirmation. |
 | `{{ imports_list format="table" }}` | Enumerates `IsImport=true` resources with pluggable columns. | Bulk-import recipe. |
+| `{{ state_changes }}` | Lists imports, moves and forgets (Terraform-only changes), with whole-module moves rolled up. | Refactor / handover PRs where nothing changes in the cloud. |
 | `{{ attribute_diff addresses="…" format="list" }}` | Per-attribute `key → old → new`. | Surgical-change recipe when `text_plan` is overkill. |
 | `{{ submodule_group instance="vnet" }}` | Nested `<details>` per sub-module. | Instance-focused recipes outside `instance_detail`. |
 | `{{ count_where "module" "vnet" "impact" "high,medium" }}` | Multi-predicate resource count. | Replaces `action_count` when you need more than one axis. |

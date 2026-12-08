@@ -142,3 +142,23 @@ func TestResourcesPredicates_InvalidValues(t *testing.T) {
 		}
 	}
 }
+
+func TestStateChangesBlockRegistered(t *testing.T) {
+	out, err := renderStateOps(t, loadStateOpsReport(t), `{{ state_changes "kinds" "forget" "format" "list" }}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "📤 no longer managed `module.network.azurerm_route_table.handover`") {
+		t.Errorf("got %q", out)
+	}
+}
+
+// Every block in the registry must be callable from templates.
+func TestEveryBlockHasTemplateFunc(t *testing.T) {
+	funcs := New(blocks.Default()).buildFuncMap(&blocks.BlockContext{Target: "markdown"})
+	for _, name := range blocks.Default().Names() {
+		if _, ok := funcs[name]; !ok {
+			t.Errorf("block %q is registered but has no template function", name)
+		}
+	}
+}

@@ -2,7 +2,7 @@
 # Terraform Plan Report
 
 
-**7 resources** — Plan: 2 to add, 2 to change, 1 to destroy, 1 to replace, 1 to read.
+**7 resources** — Plan: 2 to add, 2 to change, 1 to destroy, 1 to replace, 1 to read. Terraform-only: 1 to import.
 
 
 ## Key Changes

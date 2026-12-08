@@ -321,10 +321,10 @@ func TestSummaryTable_resourceTypeImportOnlyLabel(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out, "♻️ 1 import-only") {
+	if !strings.Contains(out, "📥 1 import-only") {
 		t.Errorf("expected 'import-only' label for no-op import, got:\n%s", out)
 	}
-	if !strings.Contains(out, "♻️ 1 imported") {
+	if !strings.Contains(out, "📥 1 imported") {
 		t.Errorf("expected 'imported' annotation on update+import row, got:\n%s", out)
 	}
 	// Cell must never be empty
@@ -2572,8 +2572,8 @@ func TestChangedResourcesTable_isImportColumn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out, "♻️ yes") {
-		t.Errorf("want ♻️ yes for imported resource, got:\n%s", out)
+	if !strings.Contains(out, "📥 yes") {
+		t.Errorf("want 📥 yes for imported resource, got:\n%s", out)
 	}
 }
 

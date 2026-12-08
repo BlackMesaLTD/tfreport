@@ -99,17 +99,57 @@ func resourceColumns() map[string]tableColumn {
 		},
 		"action": {
 			Heading:     "Action",
-			Description: "Emoji + lowercase action name (create, update, delete, replace, read).",
+			Description: "Emoji + lowercase action name (create, update, delete, replace, forget, read). A resource whose only change is Terraform-only shows it instead (`↪️ moved`, `📥 imported`).",
 			Render: func(_ *BlockContext, n *core.Node) string {
 				rc, _ := n.Payload.(*core.ResourceChange)
 				if rc == nil {
 					return ""
 				}
-				emoji := core.ActionEmoji(rc.Action)
-				if emoji == "" {
-					return string(rc.Action)
+				return actionCell(*rc)
+			},
+		},
+		"state_op": {
+			Heading:     "Terraform-only",
+			Description: "Terraform-only changes on the resource: `📤 no longer managed`, `↪️ moved`, `📥 imported` (comma-joined when several); `—` when none.",
+			Render: func(_ *BlockContext, n *core.Node) string {
+				rc, _ := n.Payload.(*core.ResourceChange)
+				if rc == nil {
+					return ""
 				}
-				return fmt.Sprintf("%s %s", emoji, rc.Action)
+				ops := rc.StateOps()
+				if len(ops) == 0 {
+					return "—"
+				}
+				labels := make([]string, len(ops))
+				for i, op := range ops {
+					labels[i] = stateOpEmojiLabel(op)
+				}
+				return strings.Join(labels, ", ")
+			},
+		},
+		"previous_address": {
+			Heading:     "Moved from",
+			Description: "Address before a `moved {}` block (backticked); `—` when not moved.",
+			Render: func(_ *BlockContext, n *core.Node) string {
+				rc, _ := n.Payload.(*core.ResourceChange)
+				if rc == nil || !rc.IsMove() {
+					return "—"
+				}
+				return "`" + rc.PreviousAddress + "`"
+			},
+		},
+		"import_id": {
+			Heading:     "Import ID",
+			Description: "Cloud ID being imported (backticked); `by identity` for import-by-identity; `—` when not imported.",
+			Render: func(_ *BlockContext, n *core.Node) string {
+				rc, _ := n.Payload.(*core.ResourceChange)
+				if rc == nil || !rc.IsImport {
+					return "—"
+				}
+				if rc.ImportID == "" {
+					return "by identity"
+				}
+				return "`" + rc.ImportID + "`"
 			},
 		},
 		"impact": {
@@ -129,13 +169,13 @@ func resourceColumns() map[string]tableColumn {
 		},
 		"is_import": {
 			Heading:     "Import",
-			Description: "`♻️ yes` when the resource is being imported, `—` otherwise. Matches legacy changed_resources_table output.",
+			Description: "`📥 yes` when the resource is being imported, `—` otherwise.",
 			Render: func(_ *BlockContext, n *core.Node) string {
 				rc, _ := n.Payload.(*core.ResourceChange)
 				if rc == nil || !rc.IsImport {
 					return "—"
 				}
-				return "♻️ yes"
+				return "📥 yes"
 			},
 		},
 		"changed_attrs": {
@@ -172,14 +212,14 @@ func resourceColumns() map[string]tableColumn {
 		},
 		"changed": {
 			Heading:     "Changed",
-			Description: "Changed attribute keys for update/replace; placeholder per `changed_attrs_display` mode for create/delete. Matches the legacy changed_resources_table `changed` column.",
+			Description: "Changed attribute keys for update/replace; placeholder per `changed_attrs_display` mode for create/delete; `moved` / `imported` / `no longer managed` for Terraform-only changes (dash and wordy modes).",
 			Render: func(ctx *BlockContext, n *core.Node) string {
 				rc, _ := n.Payload.(*core.ResourceChange)
 				if rc == nil {
 					return ""
 				}
 				mode := resolveChangedAttrsMode(ctx, "")
-				return renderChangedCell(rc.Action, rc.ChangedAttributes, mode, formatAttrsKeysOnly)
+				return renderResourceChangedCell(*rc, mode, formatAttrsKeysOnly)
 			},
 		},
 		"impact_with_note": {
@@ -527,7 +567,13 @@ func renderModuleNodeChangedAttrs(n *core.Node, mode string) string {
 		return groupedAttrKeys(n, core.ActionUpdate, core.ActionReplace)
 	}
 
-	// Whole instance is create/delete/read/no-op. Mode picks the placeholder.
+	// Whole instance is create/delete/read/no-op/forget. Mode picks the
+	// placeholder; Terraform-only changes name themselves.
+	var under []core.ResourceChange
+	for _, rc := range resourcesUnder(n) {
+		under = append(under, *rc)
+	}
+	stateWords := stateOpWords(under)
 	switch mode {
 	case ChangedAttrsWordy:
 		switch {
@@ -537,6 +583,8 @@ func renderModuleNodeChangedAttrs(n *core.Node, mode string) string {
 			return "new"
 		case deletes > 0:
 			return "removed"
+		case stateWords != "":
+			return stateWords
 		default:
 			return "—"
 		}
@@ -547,6 +595,9 @@ func renderModuleNodeChangedAttrs(n *core.Node, mode string) string {
 		}
 		return fmt.Sprintf("%d attrs", total)
 	default:
+		if stateWords != "" && creates == 0 && deletes == 0 {
+			return stateWords
+		}
 		return "—"
 	}
 }

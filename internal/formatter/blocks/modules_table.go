@@ -232,7 +232,9 @@ func renderModulesTableChangedAttrs(mg core.ModuleGroup, _ *core.Report, changed
 		return unionAttrKeys(meaningful)
 	}
 
-	// Whole group is create/delete/read/no-op. Mode decides the placeholder.
+	// Whole group is create/delete/read/no-op/forget. Mode decides the
+	// placeholder; Terraform-only changes name themselves.
+	stateWords := stateOpWords(mg.Changes)
 	switch changedMode {
 	case ChangedAttrsWordy:
 		switch {
@@ -242,6 +244,8 @@ func renderModulesTableChangedAttrs(mg core.ModuleGroup, _ *core.Report, changed
 			return "new"
 		case del > 0:
 			return "removed"
+		case stateWords != "":
+			return stateWords
 		default:
 			return "—"
 		}
@@ -252,6 +256,9 @@ func renderModulesTableChangedAttrs(mg core.ModuleGroup, _ *core.Report, changed
 		}
 		return fmt.Sprintf("%d attrs", total)
 	default: // ChangedAttrsDash
+		if stateWords != "" && create == 0 && del == 0 {
+			return stateWords
+		}
 		return "—"
 	}
 }

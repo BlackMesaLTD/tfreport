@@ -38,26 +38,119 @@ func actionsWorstFirst() []core.Action {
 	return out
 }
 
-// planCountsLine renders the "Plan: N to add, N to change, N to destroy" line
-// using terraform's verbs (add/change/destroy/replace/read).
+// planCountsLine renders the infrastructure part of the plan line using
+// terraform's verbs (add/change/destroy/replace/read), registry order.
+// Forget is a Terraform-only change and is rendered by stateOpCountsLine.
 func planCountsLine(counts map[core.Action]int) string {
 	var parts []string
-	if c := counts[core.ActionCreate]; c > 0 {
-		parts = append(parts, fmt.Sprintf("%d to add", c))
-	}
-	if c := counts[core.ActionUpdate]; c > 0 {
-		parts = append(parts, fmt.Sprintf("%d to change", c))
-	}
-	if c := counts[core.ActionDelete]; c > 0 {
-		parts = append(parts, fmt.Sprintf("%d to destroy", c))
-	}
-	if c := counts[core.ActionReplace]; c > 0 {
-		parts = append(parts, fmt.Sprintf("%d to replace", c))
-	}
-	if c := counts[core.ActionRead]; c > 0 {
-		parts = append(parts, fmt.Sprintf("%d to read", c))
+	for _, info := range core.ActionRegistry() {
+		if info.PlanVerb == "" || info.Action == core.ActionForget {
+			continue
+		}
+		if c := counts[info.Action]; c > 0 {
+			parts = append(parts, fmt.Sprintf("%d %s", c, info.PlanVerb))
+		}
 	}
 	return strings.Join(parts, ", ")
+}
+
+// stateOpPlanVerbs is the wording for Terraform-only changes in plan lines.
+var stateOpPlanVerbs = map[core.StateOp]string{
+	core.StateOpImport: "to import",
+	core.StateOpMove:   "to rename/move",
+	core.StateOpForget: "to stop managing",
+}
+
+// stateOpCountsLine renders "2 to import, 3 to rename/move, 1 to stop
+// managing" ("" when there are none).
+func stateOpCountsLine(counts map[core.StateOp]int) string {
+	var parts []string
+	for _, op := range core.StateOpOrder {
+		if c := counts[op]; c > 0 {
+			parts = append(parts, fmt.Sprintf("%d %s", c, stateOpPlanVerbs[op]))
+		}
+	}
+	return strings.Join(parts, ", ")
+}
+
+// stateOpSummaryLine renders "2 import, 1 move, 1 forget" ("" when none).
+func stateOpSummaryLine(counts map[core.StateOp]int) string {
+	var parts []string
+	for _, op := range core.StateOpOrder {
+		if c := counts[op]; c > 0 {
+			parts = append(parts, fmt.Sprintf("%d %s", c, op))
+		}
+	}
+	return strings.Join(parts, ", ")
+}
+
+// stateOpEmojiLabel renders one state op for tables: "📥 import",
+// "↪️ moved", "📤 no longer managed".
+func stateOpEmojiLabel(op core.StateOp) string {
+	return core.StateOpEmoji(op) + " " + stateOpWord(op)
+}
+
+// stateOpWord is the past-tense cell wording for a state op.
+func stateOpWord(op core.StateOp) string {
+	switch op {
+	case core.StateOpImport:
+		return "imported"
+	case core.StateOpMove:
+		return "moved"
+	case core.StateOpForget:
+		return "no longer managed"
+	}
+	return string(op)
+}
+
+// stateOpWords joins the cell wording for every state op on resources whose
+// action carries no placeholder of its own (no-op, forget). Forget first,
+// then move, then import; "" when none.
+func stateOpWords(rcs []core.ResourceChange) string {
+	seen := map[core.StateOp]bool{}
+	for _, rc := range rcs {
+		if rc.Action != core.ActionNoOp && rc.Action != core.ActionForget {
+			continue
+		}
+		for _, op := range rc.StateOps() {
+			seen[op] = true
+		}
+	}
+	var words []string
+	for _, op := range []core.StateOp{core.StateOpForget, core.StateOpMove, core.StateOpImport} {
+		if seen[op] {
+			words = append(words, stateOpWord(op))
+		}
+	}
+	return strings.Join(words, ", ")
+}
+
+// actionCell renders an Action column cell: "⚠️ update". A resource whose
+// only change is Terraform-only (action no-op) shows its state op instead,
+// e.g. "↪️ moved", so the row never reads "no-op".
+func actionCell(rc core.ResourceChange) string {
+	if rc.Action == core.ActionNoOp {
+		if ops := rc.StateOps(); len(ops) > 0 {
+			return stateOpEmojiLabel(ops[0])
+		}
+	}
+	emoji := core.ActionEmoji(rc.Action)
+	if emoji == "" {
+		return string(rc.Action)
+	}
+	return fmt.Sprintf("%s %s", emoji, rc.Action)
+}
+
+// renderResourceChangedCell is renderChangedCell for a whole resource: a
+// resource whose only change is Terraform-only shows "moved" / "imported" /
+// "no longer managed" in dash and wordy modes instead of "—".
+func renderResourceChangedCell(rc core.ResourceChange, mode string, formatter func([]core.ChangedAttribute) string) string {
+	if mode == "" || mode == ChangedAttrsDash || mode == ChangedAttrsWordy {
+		if w := stateOpWords([]core.ResourceChange{rc}); w != "" {
+			return w
+		}
+	}
+	return renderChangedCell(rc.Action, rc.ChangedAttributes, mode, formatter)
 }
 
 // actionBreakdownEmoji renders action counts with emoji prefixes, destructive

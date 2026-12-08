@@ -70,7 +70,7 @@ func (ImportsList) Render(ctx *BlockContext, args map[string]any) (string, error
 
 	// Filter resource tree nodes down to imports. Same for both formats —
 	// list prints the addresses, table delegates to renderTable.
-	nodes := collectImportNodes(ctx)
+	nodes := collectStateOpNodes(ctx, core.StateOpImport)
 	if len(nodes) == 0 {
 		return "", nil
 	}
@@ -119,11 +119,11 @@ func (ImportsList) Render(ctx *BlockContext, args map[string]any) (string, error
 	return "", nil
 }
 
-// collectImportNodes returns the Resource tree nodes whose Payload has
-// IsImport=true. Tree-first: uses ctx.Tree when bound, otherwise
-// falls back to a per-report tree build so unit-test contexts still
-// work without callers pre-populating ctx.Tree.
-func collectImportNodes(ctx *BlockContext) []*core.Node {
+// collectStateOpNodes returns the Resource tree nodes carrying the given
+// Terraform-only operation (import / move / forget). Tree-first: uses
+// ctx.Tree when bound, otherwise falls back to a per-report tree build so
+// unit-test contexts still work without callers pre-populating ctx.Tree.
+func collectStateOpNodes(ctx *BlockContext, op core.StateOp) []*core.Node {
 	var roots []*core.Node
 	if ctx.Tree != nil && ctx.Tree.Root != nil {
 		roots = []*core.Node{ctx.Tree.Root}
@@ -142,7 +142,7 @@ func collectImportNodes(ctx *BlockContext) []*core.Node {
 	for _, root := range roots {
 		for _, n := range core.Query(root, core.Path{core.KindResource}) {
 			rc, ok := n.Payload.(*core.ResourceChange)
-			if !ok || rc == nil || !rc.IsImport {
+			if !ok || rc == nil || !rc.HasStateOp(op) {
 				continue
 			}
 			out = append(out, n)
@@ -165,7 +165,7 @@ func (ImportsList) Doc() BlockDoc {
 
 	return BlockDoc{
 		Name:    "imports_list",
-		Summary: "Enumerates resources with `IsImport=true` across all module groups. Bulleted list by default; table with pluggable columns when `format=table` (delegates to the shared `table` renderer).",
+		Summary: "Enumerates resources with `IsImport=true` across all module groups. Bulleted list by default; table with pluggable columns when `format=table` (delegates to the shared `table` renderer). For imports, moves and forgets together use `state_changes`.",
 		Args: []ArgDoc{
 			{Name: "format", Type: "string", Default: "list", Description: "One of `list` (bullet points) or `table` (markdown table via the shared `table` renderer)."},
 			{Name: "columns", Type: "csv", Default: "address,resource_type,module", Description: "Table-mode columns."},

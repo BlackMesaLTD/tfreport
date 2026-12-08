@@ -107,10 +107,10 @@ func TestPlanCounts_explicitReport(t *testing.T) {
 	}
 }
 
-func TestPlanCounts_includeImports(t *testing.T) {
+func TestPlanCounts_stateOpsClause(t *testing.T) {
 	r := &core.Report{
-		TotalResources: 2,
-		ActionCounts:   map[core.Action]int{core.ActionUpdate: 2},
+		TotalResources: 3,
+		ActionCounts:   map[core.Action]int{core.ActionUpdate: 3},
 		ModuleGroups: []core.ModuleGroup{
 			{Changes: []core.ResourceChange{
 				{Address: "a", Action: core.ActionUpdate, IsImport: true},
@@ -119,24 +119,61 @@ func TestPlanCounts_includeImports(t *testing.T) {
 			}},
 		},
 	}
+	core.RefreshStateOpCounts(r)
 	ctx := &BlockContext{Target: "markdown", Report: r}
 
-	// Default: no imports suffix.
+	// Default: Terraform-only clause on.
 	out, err := PlanCounts{}.Render(ctx, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(out, "imported") {
-		t.Errorf("default should omit imports, got %q", out)
+	if out != "Plan: 3 to change. Terraform-only: 2 to import." {
+		t.Errorf("default = %q", out)
 	}
 
-	// include_imports=true: "2 imported" appended.
+	// include_state_ops=false: terraform's own line only.
+	out, err = PlanCounts{}.Render(ctx, map[string]any{"include_state_ops": false})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out != "Plan: 3 to change." {
+		t.Errorf("include_state_ops=false = %q", out)
+	}
+
+	// include_imports is deprecated and ignored.
 	out, err = PlanCounts{}.Render(ctx, map[string]any{"include_imports": true})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out, "2 imported") {
-		t.Errorf("include_imports=true should append '2 imported', got %q", out)
+	if strings.Contains(out, "imported") {
+		t.Errorf("include_imports must no longer append ', N imported', got %q", out)
+	}
+}
+
+func TestPlanCounts_stateOpOnlyPlan(t *testing.T) {
+	r := &core.Report{
+		TotalResources: 3,
+		ActionCounts:   map[core.Action]int{core.ActionNoOp: 2, core.ActionForget: 1},
+		ModuleGroups: []core.ModuleGroup{{Changes: []core.ResourceChange{
+			{Address: "m.x.new", PreviousAddress: "m.x.old", Action: core.ActionNoOp},
+			{Address: "m.y", Action: core.ActionNoOp, IsImport: true},
+			{Address: "m.z", Action: core.ActionForget},
+		}}},
+	}
+	core.RefreshStateOpCounts(r)
+	out, err := PlanCounts{}.Render(&BlockContext{Target: "markdown", Report: r}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// No dangling "Plan: ." for a plan with only Terraform-only changes.
+	if out != "Terraform-only: 1 to import, 1 to rename/move, 1 to stop managing." {
+		t.Errorf("got %q", out)
+	}
+
+	empty := &core.Report{TotalResources: 1, ActionCounts: map[core.Action]int{core.ActionNoOp: 1}}
+	out, _ = PlanCounts{}.Render(&BlockContext{Target: "markdown", Report: empty}, nil)
+	if out != "No changes detected." {
+		t.Errorf("all plain no-op = %q", out)
 	}
 }
 
