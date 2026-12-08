@@ -43,7 +43,8 @@ tfreport has two configuration surfaces. Knowing which one owns a given setting 
 presets: []string              # Provider presets to load
 modules: map                   # Module descriptions
 global_attributes: map         # Attribute overrides for ALL resource types
-resources: map                 # Per-resource-type attribute overrides
+resources: map                 # Per-resource-type overrides (display name, icon, attributes)
+module_types: map              # Per-module-TYPE settings (diagram icon)
 impact_defaults: map           # Action-to-impact mapping
 output: object                 # Output formatting + per-target templates
 ```
@@ -109,6 +110,29 @@ resources:
 
 Per-resource-type overrides take priority over `global_attributes` for the matching resource type. The structure mirrors the preset JSON format so config and presets compose naturally.
 
+`icon.eraser` overrides the preset's Eraser icon for plan diagrams (see
+[module_types](#module_types) for module containers):
+
+```yaml
+resources:
+  azurerm_private_dns_zone:
+    icon:
+      eraser: azure-dns-zones
+```
+
+## module_types
+
+Settings keyed by **module type** — the last path segment of the module
+source (`git::…//modules/virtual_network?ref=v1` → `virtual_network`). Not
+the same as `modules:`, which is keyed by module *call name*.
+
+```yaml
+module_types:
+  virtual_network:
+    icon:
+      eraser: azure-virtual-networks   # icon on the module's container in Eraser diagrams
+```
+
 ## impact_defaults
 
 ```yaml
@@ -145,6 +169,14 @@ output:
   changed_attrs_display: dash     # create/delete Changed column: dash | wordy | count | list
   collapse_unchanged: false       # fold runs of unchanged lines in text_plan blocks
   unchanged_context: 1            # context lines kept either side of a change when collapsing
+  diagram:                        # plan diagrams (the `diagram` block and default-template section)
+    enabled: false                #   default templates draw a diagram only when true
+    view: changes_only            #   overview | in_context | changes_only
+    format: mermaid               #   mermaid (inline on GitHub) | eraser
+    direction: LR                 #   LR | RL | TB | BT
+    group_same_type_above: 3      #   more same-type resources than this become one node
+    neighbors: true               #   changes_only: draw linked unchanged modules as stubs
+    imports: grouped              #   grouped | each | hidden
 
   targets:
     github-pr-comment:
@@ -153,6 +185,8 @@ output:
                                     # (names include state_changes — the
                                     #  Terraform-only changes section)
       code_format: plain            # override output.code_format for this target
+      diagram:                      # override output.diagram field by field
+        view: overview
     github-step-summary:
       template_file: ./my-template.tmpl   # replace default with external template
       step_summary_max_kb: 400      # tighter budget for this target only

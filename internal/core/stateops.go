@@ -12,6 +12,22 @@ const (
 	StateOpForget StateOp = "forget" // removed {} with destroy = false — object leaves state
 )
 
+// StateOpStyle is how plan diagrams draw a resource whose only change is
+// this state operation. When the resource also has an infrastructure
+// action, the action's style wins and the state op is shown as a badge.
+func StateOpStyle(op StateOp) ChangeStyle {
+	switch op {
+	case StateOpImport:
+		return ChangeStyle{Fill: "#e3d7f7", Stroke: "#6a1b9a", Eraser: "purple", Word: "brought under Terraform"}
+	case StateOpMove:
+		return ChangeStyle{Fill: "#d6e8fb", Stroke: "#1565c0", Eraser: "blue", Word: "renamed in Terraform only, no change in the cloud"}
+	case StateOpForget:
+		info, _ := LookupAction(ActionForget)
+		return info.Style
+	}
+	return UnchangedStyle
+}
+
 // StateOpOrder is the canonical display order.
 var StateOpOrder = []StateOp{StateOpImport, StateOpMove, StateOpForget}
 

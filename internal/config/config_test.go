@@ -235,6 +235,53 @@ func TestUnknownImpactDefaultKeys(t *testing.T) {
 	}
 }
 
+func TestDiagramConfig_ParseMergeValidate(t *testing.T) {
+	cfg, err := Parse([]byte(`
+resources:
+  azurerm_private_dns_zone:
+    icon:
+      eraser: azure-dns-zones
+module_types:
+  virtual_network:
+    icon:
+      eraser: azure-virtual-networks
+output:
+  diagram:
+    enabled: true
+    view: in_context
+    group_same_type_above: 5
+  targets:
+    github-pr-body:
+      diagram:
+        view: changes_only
+        neighbors: false
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pr := cfg.EffectiveOutput("github-pr-body").Diagram
+	if pr.View != "changes_only" || *pr.Neighbors || !*pr.Enabled || *pr.GroupSameTypeAbove != 5 {
+		t.Errorf("merged pr-body diagram = %+v", pr)
+	}
+	if ss := cfg.EffectiveOutput("github-step-summary").Diagram; ss.View != "in_context" || ss.Neighbors != nil {
+		t.Errorf("step summary should inherit: %+v", ss)
+	}
+	if cfg.ResourceEraserIcons()["azurerm_private_dns_zone"] != "azure-dns-zones" || cfg.ModuleTypeEraserIcons()["virtual_network"] != "azure-virtual-networks" {
+		t.Error("icon overrides")
+	}
+	for _, bad := range []string{
+		"output:\n  diagram:\n    view: detail\n",
+		"output:\n  diagram:\n    format: d2\n",
+		"output:\n  diagram:\n    imports: some\n",
+		"output:\n  diagram:\n    group_same_type_above: -1\n",
+		"output:\n  targets:\n    markdown:\n      diagram:\n        direction: up\n",
+	} {
+		if _, err := Parse([]byte(bad)); err == nil {
+			t.Errorf("expected validation error for %q", bad)
+		}
+	}
+}
+
 func TestModuleDescription(t *testing.T) {
 	cfg := Config{
 		Modules: map[string]ModuleConfig{

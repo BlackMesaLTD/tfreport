@@ -132,6 +132,7 @@ func (e *Engine) buildFuncMap(ctx *blocks.BlockContext) template.FuncMap {
 	funcs["per_report"] = blockFunc("per_report")
 	funcs["imports_list"] = blockFunc("imports_list")
 	funcs["state_changes"] = blockFunc("state_changes")
+	funcs["diagram"] = blockFunc("diagram")
 	funcs["banner"] = blockFunc("banner")
 	funcs["attribute_diff"] = blockFunc("attribute_diff")
 	funcs["submodule_group"] = blockFunc("submodule_group")
@@ -428,27 +429,7 @@ func worstActionFn(scope any) (string, error) {
 	default:
 		return "", fmt.Errorf("worst_action: want a report, module group or action counts, got %T", scope)
 	}
-	best, bestRank := "", 0
-	for _, info := range core.ActionRegistry() {
-		if info.Action == core.ActionNoOp || info.Action == core.ActionRead {
-			continue
-		}
-		if counts[info.Action] > 0 && info.Severity > bestRank {
-			best, bestRank = string(info.Action), info.Severity
-		}
-	}
-	if best != "" {
-		return best, nil
-	}
-	for _, op := range []core.StateOp{core.StateOpImport, core.StateOpMove} {
-		if ops[op] > 0 {
-			return string(op), nil
-		}
-	}
-	if counts[core.ActionRead] > 0 {
-		return string(core.ActionRead), nil
-	}
-	return "no change", nil
+	return core.WorstChange(counts, ops), nil
 }
 
 // actionEmojiFn implements the action_emoji template func. Takes an action

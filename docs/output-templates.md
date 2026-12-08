@@ -38,7 +38,7 @@ customizable.
   - [`module_details`](#module_details) · [`instance_detail`](#instance_detail) · [`text_plan`](#text_plan)
   - [`changed_resources_table`](#changed_resources_table) · [`deploy_checklist`](#deploy_checklist) · [`footer`](#footer)
   - [`risk_histogram`](#risk_histogram) · [`diff_groups`](#diff_groups) · [`fleet_homogeneity`](#fleet_homogeneity) · [`glossary`](#glossary)
-  - [`state_changes`](#state_changes) (imports, moves, forgets)
+  - [`state_changes`](#state_changes) (imports, moves, forgets) · [`diagram`](#diagram) (plan diagrams)
 - [Template helpers](#template-helpers) (`action_count`, `import_count`, `state_op_count`, `worst_action`, `count_where` / `resources`, `sample`, `impact_is`, `action_is`)
 - [`where` expressions (`self` fields)](#where-expressions)
 - [Raw data (`.Report`, `.Reports`)](#raw-data-escape-hatch)
@@ -664,6 +664,65 @@ plan has no Terraform-only changes, so it is safe to include unconditionally.
 | `max` | int | `0` | Cap rows; appends `_… and N more_` |
 
 For imports alone with the legacy columns, `imports_list` still works.
+
+---
+
+### `diagram`
+
+Plan diagram: module calls as containers, links between modules labelled
+with the input that carries the value, resources coloured by change.
+Built from the report's module topology (plan JSON `configuration`), so it
+needs a plan from `terraform show -json` — and, for `--report-file` input, a
+report from tfreport ≥ v0.6 (schema 3). Older reports draw changes only, with
+a note.
+
+**Template:**
+```tmpl
+{{ diagram }}                                   {{/* changes_only, Mermaid */}}
+{{ diagram "view" "overview" }}
+{{ diagram "view" "in_context" "format" "eraser" }}
+{{ range $r := .Reports }}{{ diagram "report" $r }}{{ end }}
+```
+→ (`changes_only`, abbreviated)
+````
+```mermaid
+flowchart LR
+  subgraph m_module_vnet_824ad2["vnet"]
+    n_…["terraform data gateway"]:::replace
+    n_…["subnets · terraform data subnet #35;2"]:::create
+  end
+  m_module_monitor_ed04b5["monitor"]:::stub
+  m_module_vnet_824ad2 -.->|vnet_id| m_module_monitor_ed04b5
+  …
+```
+
+<sub>🔁 destroyed and recreated · ✅ new · ⬜ unchanged · arrows = Terraform inputs between modules, not network connections</sub>
+````
+
+| Arg | Type | Default | Meaning |
+|---|---|---|---|
+| `view` | string | `output.diagram.view` → `changes_only` | `overview`, `in_context`, `changes_only` |
+| `format` | string | `output.diagram.format` → `mermaid` | `mermaid` (inline on GitHub, no icons) or `eraser` (cloud icons; paste into eraser.io or render with the `tfreport-diagram` action) |
+| `direction` | string | `LR` | `LR`, `RL`, `TB`, `BT` |
+| `group_same_type_above` | int | `3` | More same-type, same-change resources in a module than this become one node (`352 security rules`) |
+| `neighbors` | bool | `true` | `changes_only`: draw linked unchanged modules as grey stubs |
+| `imports` | string | `grouped` | `grouped`, `each`, `hidden` |
+| `report` | `*core.Report` | current | Pass `$r` inside `range .Reports` |
+| `legend` / `fence` | bool | `true` | Legend line; markdown code fence |
+| `auto` | bool | `false` | Render only when `output.diagram.enabled` (used by the default templates) |
+| `max_chars` / `max_edges` | int | `45000` / `450` | Per-diagram caps (Mermaid's limits: 50,000 / 500) |
+
+**Reading the diagram.** Fill colour is the infrastructure change; a
+Terraform-only change on top of it is a badge (`⚠️ … 📥` = updated and
+imported). A module takes the colour of its worst change. `for_each` keys
+read `app`, `count` indexes `#2`. A whole module renamed by `moved {}` reads
+`spoke — renamed from spoke_old`. Modules leaving Terraform (deleted, or
+`removed {}`) have no configuration and sit in a **Leaving Terraform** group.
+
+**Size.** Too big for `max_chars` / `max_edges`, or for what is left of the
+document's shared diagram budget (PR body / comment: 20,000 characters;
+step summary: 200,000), the block steps down — everything grouped and no
+stubs, then the overview — and finally prints a one-line note instead.
 
 ---
 
@@ -1333,6 +1392,13 @@ These change what Terraform tracks, not the infrastructure.
 {{ . }}
 
 {{ end -}}
+{{/* block: diagram */}}
+{{- with diagram "auto" true }}
+## Plan diagram
+
+{{ . }}
+
+{{ end -}}
 {{/* block: module_details */}}
 ## Modules
 
@@ -1363,6 +1429,13 @@ These change what Terraform tracks, not the infrastructure.
 {{ . }}
 
 {{ end -}}
+{{/* block: diagram */}}
+{{- with diagram "auto" true }}
+### Plan diagram
+
+{{ . }}
+
+{{ end -}}
 {{/* block: module_details */}}
 {{ module_details }}
 
@@ -1384,6 +1457,13 @@ These change what Terraform tracks, not the infrastructure.
 ### Terraform-only changes
 
 These change what Terraform tracks, not the infrastructure.
+
+{{ . }}
+
+{{ end -}}
+{{/* block: diagram */}}
+{{- with diagram "auto" true }}
+### Plan diagram
 
 {{ . }}
 
@@ -1415,6 +1495,13 @@ These change what Terraform tracks, not the infrastructure.
 </details>
 
 {{ end -}}
+{{/* block: diagram */}}
+{{- with diagram "auto" true }}
+### Plan diagram
+
+{{ . }}
+
+{{ end -}}
 ---
 
 {{/* block: instance_detail */}}
@@ -1433,6 +1520,10 @@ listing imports, moves and forgets; it renders nothing — not even a
 heading — when the plan has none. Multi-report templates add a
 `subscription` column. If your config uses an allow-list
 (`sections.show: [...]`), add `state_changes` to keep it.
+
+Every default template also has a `diagram` section — **off** until
+`output.diagram.enabled: true` (see [`diagram`](#diagram)); multi-report
+templates draw one diagram per report with changes.
 
 ---
 
@@ -1458,7 +1549,7 @@ empty strings for empty data instead of wrapping sections in `{{ if }}`.
 Block names in `sections.show` / `sections.hide` must match exactly one of:
 `title`, `plan_counts`, `key_changes`, `summary_table`, `module_details`,
 `instance_detail`, `deploy_checklist`, `changed_resources_table`,
-`text_plan`, `state_changes`, `cross_sub_table`, `per_report`, `footer`.
+`text_plan`, `state_changes`, `diagram`, `cross_sub_table`, `per_report`, `footer`.
 
 Unknown names are silently ignored so configs stay forward-compatible when
 new blocks are added.

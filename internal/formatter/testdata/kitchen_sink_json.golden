@@ -1,5 +1,5 @@
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "module_groups": [
     {
       "name": "(root)",
@@ -238,5 +238,32 @@
     "identity": "./modules/identity",
     "legacy": "./modules/legacy",
     "platform": "git::https://example.invalid/terraform-modules.git//modules/platform?ref=v1.0.0"
+  },
+  "topology": {
+    "calls": [
+      {
+        "path": ""
+      },
+      {
+        "path": "module.compute",
+        "source": "./modules/compute"
+      },
+      {
+        "path": "module.dns",
+        "source": "./modules/dns"
+      },
+      {
+        "path": "module.identity",
+        "source": "./modules/identity"
+      },
+      {
+        "path": "module.legacy",
+        "source": "./modules/legacy"
+      },
+      {
+        "path": "module.platform",
+        "source": "git::https://example.invalid/terraform-modules.git//modules/platform?ref=v1.0.0"
+      }
+    ]
   }
 }

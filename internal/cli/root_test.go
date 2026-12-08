@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/BlackMesaLTD/tfreport/internal/config"
 	"github.com/BlackMesaLTD/tfreport/internal/core"
 )
 
@@ -411,5 +412,22 @@ func TestLoadReport_FiltersPlainNoOps(t *testing.T) {
 	}
 	if got.TotalResources != 12 {
 		t.Errorf("--include-noop load: TotalResources = %d, want 12", got.TotalResources)
+	}
+}
+
+func TestApplyDiagramView(t *testing.T) {
+	cfg := config.Config{}
+	cfg.Output.Targets = map[string]config.TargetConfig{"github-pr-body": {Diagram: &config.DiagramConfig{View: "in_context"}}}
+	if err := applyDiagramView(&cfg, "overview"); err != nil {
+		t.Fatal(err)
+	}
+	if cfg.EffectiveOutput("github-pr-body").Diagram.View != "overview" || cfg.EffectiveOutput("markdown").Diagram.View != "overview" {
+		t.Error("--diagram-view should win for every target")
+	}
+	if err := applyDiagramView(&cfg, "detail"); err == nil {
+		t.Error("expected error for unknown view")
+	}
+	if err := applyDiagramView(&cfg, ""); err != nil {
+		t.Error("empty view is a no-op")
 	}
 }

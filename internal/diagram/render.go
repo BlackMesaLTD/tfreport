@@ -1,0 +1,186 @@
+package diagram
+
+import (
+	"fmt"
+	"strings"
+)
+
+// Format selects the diagram language.
+type Format string
+
+const (
+	FormatMermaid Format = "mermaid"
+	FormatEraser  Format = "eraser"
+)
+
+// Render renders g in the given format. direction is LR (default), RL, TB
+// or BT.
+func Render(g Graph, f Format, direction string) string {
+	if f == FormatEraser {
+		return Eraser(g, direction)
+	}
+	return Mermaid(g, direction)
+}
+
+// Legend is the one-line key printed under every diagram.
+func Legend(g Graph) string {
+	var parts []string
+	for _, k := range g.Kinds {
+		parts = append(parts, k.Emoji()+" "+k.Style().Word)
+	}
+	line := strings.Join(parts, " · ")
+	if len(g.Edges) > 0 {
+		if line != "" {
+			line += " · "
+		}
+		line += "arrows = Terraform inputs between modules, not network connections"
+	}
+	return line
+}
+
+// EdgeCount is the number of edges the renderer will draw.
+func (g Graph) EdgeCount() int { return len(g.Edges) }
+
+// --- Mermaid --------------------------------------------------------------
+
+// mermaidEscape makes text safe inside a quoted Mermaid label: entity codes
+// for the characters Mermaid's parser treats specially. '#' first, since
+// every entity code contains one.
+func mermaidEscape(s string) string {
+	r := strings.NewReplacer("#", "#35;", `"`, "#quot;", "<", "#lt;", ">", "#gt;", "&", "#amp;", "|", "#124;", "`", "#96;", "\n", " ")
+	return r.Replace(s)
+}
+
+func mermaidDirection(d string) string {
+	switch d {
+	case "RL", "TB", "BT":
+		return d
+	}
+	return "LR"
+}
+
+// Mermaid renders a flowchart. Classes come from the shared change styles;
+// text colour is set explicitly so the diagram reads in dark mode.
+func Mermaid(g Graph, direction string) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "flowchart %s\n", mermaidDirection(direction))
+	var classes []string // "id kind" pairs for groups drawn as subgraphs
+
+	writeGroup := func(grp Group, indent string) {
+		if grp.Collapsed {
+			cls := string(grp.Kind)
+			if grp.Stub {
+				cls = "stub"
+			}
+			fmt.Fprintf(&b, "%s%s[\"%s\"]:::%s\n", indent, grp.ID, mermaidEscape(grp.Label), cls)
+			return
+		}
+		fmt.Fprintf(&b, "%ssubgraph %s[\"%s\"]\n", indent, grp.ID, mermaidEscape(grp.Label))
+		for _, n := range grp.Nodes {
+			fmt.Fprintf(&b, "%s  %s[\"%s\"]:::%s\n", indent, n.ID, mermaidEscape(n.Label), n.Kind)
+		}
+		fmt.Fprintf(&b, "%send\n", indent)
+		classes = append(classes, grp.ID+" "+string(grp.Kind))
+	}
+
+	var leaving []Group
+	for _, grp := range g.Groups {
+		if grp.Leaving {
+			leaving = append(leaving, grp)
+			continue
+		}
+		writeGroup(grp, "  ")
+	}
+	if len(leaving) > 0 {
+		b.WriteString("  subgraph leaving_terraform[\"Leaving Terraform\"]\n")
+		for _, grp := range leaving {
+			writeGroup(grp, "    ")
+		}
+		b.WriteString("  end\n")
+	}
+	for _, e := range g.Edges {
+		fmt.Fprintf(&b, "  %s -.->|%s| %s\n", e.From, mermaidEscape(e.Label), e.To)
+	}
+	for _, c := range classes {
+		fmt.Fprintf(&b, "  class %s\n", c)
+	}
+	for _, k := range kindOrder {
+		st := k.Style()
+		line := fmt.Sprintf("  classDef %s fill:%s,stroke:%s,color:#000", k, st.Fill, st.Stroke)
+		if st.Dashed {
+			line += ",stroke-dasharray:5 3"
+		}
+		b.WriteString(line + "\n")
+	}
+	st := KindUnchanged.Style()
+	fmt.Fprintf(&b, "  classDef stub fill:%s,stroke:%s,color:#616161,stroke-dasharray:3 3\n", st.Fill, st.Stroke)
+	return b.String()
+}
+
+// --- Eraser ---------------------------------------------------------------
+
+// eraserText makes text safe inside an Eraser quoted label: Eraser
+// documents no escape for '"', so it becomes a single quote.
+func eraserText(s string) string {
+	return strings.NewReplacer(`"`, "'", "\n", " ").Replace(s)
+}
+
+func eraserDirection(d string) string {
+	switch d {
+	case "RL":
+		return "left"
+	case "TB":
+		return "down"
+	case "BT":
+		return "up"
+	}
+	return "right"
+}
+
+func eraserProps(label string, k Kind, icon string) string {
+	props := []string{fmt.Sprintf(`label: "%s"`, eraserText(label))}
+	if icon != "" {
+		props = append(props, "icon: "+icon)
+	}
+	props = append(props, "color: "+k.Style().Eraser)
+	return "[" + strings.Join(props, ", ") + "]"
+}
+
+// Eraser renders a cloud-architecture diagram. Node names are the stable
+// IDs; the reader-facing text is the `label` property.
+func Eraser(g Graph, direction string) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "// tfreport plan diagram (%s)\ndirection %s\n", g.View, eraserDirection(direction))
+
+	writeGroup := func(grp Group, indent string) {
+		if grp.Collapsed {
+			fmt.Fprintf(&b, "%s%s %s\n", indent, grp.ID, eraserProps(grp.Label, grp.Kind, grp.Icon))
+			return
+		}
+		fmt.Fprintf(&b, "%s%s %s {\n", indent, grp.ID, eraserProps(grp.Label, grp.Kind, grp.Icon))
+		for _, n := range grp.Nodes {
+			fmt.Fprintf(&b, "%s  %s %s\n", indent, n.ID, eraserProps(n.Label, n.Kind, n.Icon))
+		}
+		fmt.Fprintf(&b, "%s}\n", indent)
+	}
+
+	var leaving []Group
+	for _, grp := range g.Groups {
+		if grp.Leaving {
+			leaving = append(leaving, grp)
+			continue
+		}
+		writeGroup(grp, "")
+	}
+	if len(leaving) > 0 {
+		fmt.Fprintf(&b, "leaving_terraform %s {\n", eraserProps("Leaving Terraform", KindForget, ""))
+		for _, grp := range leaving {
+			writeGroup(grp, "  ")
+		}
+		b.WriteString("}\n")
+	}
+	for _, e := range g.Edges {
+		fmt.Fprintf(&b, "%s --> %s: %s\n", e.From, e.To, eraserText(e.Label))
+	}
+	return b.String()
+}

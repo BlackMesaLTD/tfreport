@@ -15,6 +15,13 @@
 </details>
 
 {{ end -}}
+{{/* block: diagram */}}
+{{- with diagram "auto" true }}
+### Plan diagram
+
+{{ . }}
+
+{{ end -}}
 ---
 
 {{/* block: instance_detail */}}

@@ -13,6 +13,13 @@ These change what Terraform tracks, not the infrastructure.
 {{ . }}
 
 {{ end -}}
+{{/* block: diagram */}}
+{{- range $r := .Reports }}{{ with diagram "auto" true "report" $r }}
+### Plan diagram — {{ $r.Label | default "default" }}
+
+{{ . }}
+
+{{ end }}{{ end -}}
 {{/* block: per_report */}}
 {{ range $r := .Reports }}
 {{ per_report "report" $r }}

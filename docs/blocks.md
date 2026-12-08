@@ -125,6 +125,46 @@ GitHub task-list checkboxes, one per report. Degenerates to a single item in sin
 | `subscription` | Subscription | Report label (or `default`) in bold. |
 
 
+### `diagram`
+
+Plan diagram from the report's module topology: modules as containers, links between modules (labelled with the input name), resources coloured by change. Mermaid renders inline on GitHub; Eraser code is for eraser.io (cloud icons). Needs a report from tfreport ≥ v0.6 (schema 3) for links and unchanged modules.
+
+**Args:**
+
+| Name | Type | Default | Description |
+|------|------|---------|-------------|
+| `view` | `string` | (output.diagram.view or `changes_only`) | `overview` (one node per module), `in_context` (changed modules opened, unchanged resources as grey counts), `changes_only` (only modules with changes, plus linked unchanged modules as grey stubs). |
+| `format` | `string` | (output.diagram.format or `mermaid`) | `mermaid` (renders inline on GitHub, no icons) or `eraser` (eraser.io diagram code, cloud icons). |
+| `direction` | `string` | `LR` | `LR`, `RL`, `TB` or `BT`. |
+| `group_same_type_above` | `int` | 3 | More same-type, same-change resources in one module than this become one node (`352 security rules`). `0` groups everything. |
+| `neighbors` | `bool` | true | `changes_only`: draw unchanged modules linked to changed ones as grey stubs, so links keep their context. |
+| `imports` | `string` | `grouped` | `grouped` (one `N … imported` node per type), `each`, or `hidden` (counted on the module label). |
+| `report` | `*core.Report` | (current report) | Explicit report — pass `$r` inside `range .Reports`. |
+| `legend` | `bool` | true | One-line legend under the diagram. |
+| `fence` | `bool` | true | Wrap in a markdown code fence (```` ```mermaid ````). |
+| `auto` | `bool` | false | Render only when `output.diagram.enabled` is true — used by the default templates. |
+| `max_chars` | `int` | 45000 | Per-diagram size cap (Mermaid's limit is 50,000). Also capped by the document's shared diagram budget (PR body / comment: 20,000). |
+| `max_edges` | `int` | 450 | Per-diagram edge cap (Mermaid's limit is 500). |
+
+**Example:**
+
+```tmpl
+{{ diagram "view" "overview" "legend" false }}
+```
+
+Renders:
+
+```
+```mermaid
+flowchart LR
+  m_module_bootstrap_e810f1["bootstrap"]:::move
+  m_module_vnet_824ad2["vnet"]:::replace
+  m_module_bootstrap_e810f1 -.->|rg_name| m_module_vnet_824ad2
+  …
+```
+```
+
+
 ### `diff_groups`
 
 Collapses resources with identical change fingerprints into grouped rows. Single-report only; use fleet_homogeneity for cross-report uniformity.

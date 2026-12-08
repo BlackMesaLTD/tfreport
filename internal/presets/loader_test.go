@@ -198,3 +198,35 @@ func TestDescriptionResolverMultiplePresets(t *testing.T) {
 		t.Errorf("tags desc = %q, want %q", desc, "A mapping of tags.")
 	}
 }
+
+func TestEraserIcons_SeededNetworkTypes(t *testing.T) {
+	p, err := Load("azurerm")
+	if err != nil {
+		t.Fatal(err)
+	}
+	icons := EraserIcons(p)
+	want := map[string]string{
+		"azurerm_virtual_network":         "azure-virtual-networks",
+		"azurerm_subnet":                  "azure-subnet",
+		"azurerm_network_security_group":  "azure-network-security-groups",
+		"azurerm_route_table":             "azure-route-tables",
+		"azurerm_virtual_network_peering": "azure-peerings",
+		"azurerm_private_endpoint":        "azure-private-endpoints",
+		"azurerm_virtual_network_gateway": "azure-virtual-network-gateways",
+		"azurerm_firewall":                "azure-firewalls",
+		"azurerm_private_dns_zone":        "azure-dns-zones",
+		"azurerm_public_ip":               "azure-public-ip-addresses",
+		"azurerm_resource_group":          "azure-resource-groups",
+	}
+	for typ, icon := range want {
+		if icons[typ] != icon {
+			t.Errorf("%s: icon %q, want %q", typ, icons[typ], icon)
+		}
+	}
+	first := &Preset{Resources: map[string]ResourcePreset{"x": {Icon: &IconPreset{Eraser: "a"}}}}
+	second := &Preset{Resources: map[string]ResourcePreset{"x": {Icon: &IconPreset{Eraser: "b"}}, "y": {}}}
+	got := EraserIcons(first, second)
+	if got["x"] != "a" || len(got) != 1 {
+		t.Errorf("first preset should win and empty icons be skipped: %v", got)
+	}
+}

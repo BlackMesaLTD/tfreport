@@ -1,0 +1,50 @@
+flowchart LR
+  subgraph m_module_972265["root module"]
+    n_managed_terraform_data_435f01["terraform data imported_dns 📥"]:::update
+    n_managed_terraform_data_3627c0["terraform data imported_rt"]:::import
+  end
+  subgraph m_module_bootstrap_e810f1["bootstrap"]
+    n_bootstrap_managed_module_89fe6b["terraform data resource_group"]:::move
+  end
+  m_module_monitor_ed04b5["monitor"]:::stub
+  subgraph m_module_nsg_e7fd47["nsg · 2 instances"]
+    n_nsg_managed_module_nsg_a_17b15d["app · terraform data assoc #35;0"]:::delete
+    n_nsg_managed_module_nsg_d_337484["data · terraform data assoc #35;0"]:::delete
+    n_nsg_managed_module_nsg_a_032006["app · terraform data nsg"]:::update
+    n_nsg_managed_module_nsg_d_1659ad["data · terraform data nsg"]:::update
+  end
+  subgraph m_module_spoke_60e663["spoke — renamed from spoke_old"]
+    n_spoke_managed_module_spo_234293["app · terraform data subnet"]:::move
+    n_spoke_managed_module_spo_b72d6f["app · terraform data vnet"]:::move
+  end
+  subgraph m_module_vnet_824ad2["vnet"]
+    n_vnet_managed_module_vnet_cf8cad["terraform data gateway"]:::replace
+    n_vnet_managed_module_vnet_332fca["subnets · terraform data subnet #35;2"]:::create
+  end
+  subgraph leaving_terraform["Leaving Terraform"]
+    subgraph m_module_legacy_f5c7e0["legacy"]
+      n_legacy_managed_module_le_a16e17["terraform data peering"]:::forget
+    end
+  end
+  m_module_bootstrap_e810f1 -.->|rg_name| m_module_vnet_824ad2
+  m_module_nsg_e7fd47 -.->|depends on| m_module_monitor_ed04b5
+  m_module_vnet_824ad2 -.->|vnet_id| m_module_monitor_ed04b5
+  m_module_vnet_824ad2 -.->|subnet_id| m_module_nsg_e7fd47
+  m_module_vnet_824ad2 -.->|vnet_id| m_module_spoke_60e663
+  class m_module_972265 update
+  class m_module_bootstrap_e810f1 move
+  class m_module_nsg_e7fd47 delete
+  class m_module_spoke_60e663 move
+  class m_module_vnet_824ad2 replace
+  class m_module_legacy_f5c7e0 forget
+  classDef replace fill:#fbd5d5,stroke:#c62828,color:#000,stroke-dasharray:5 3
+  classDef delete fill:#fbd5d5,stroke:#c62828,color:#000
+  classDef update fill:#fff3c4,stroke:#b58900,color:#000
+  classDef create fill:#d4f8d4,stroke:#2e7d32,color:#000
+  classDef forget fill:#ead7c3,stroke:#6d4c41,color:#000,stroke-dasharray:5 3
+  classDef import fill:#e3d7f7,stroke:#6a1b9a,color:#000
+  classDef move fill:#d6e8fb,stroke:#1565c0,color:#000
+  classDef unchanged fill:#f5f5f5,stroke:#bdbdbd,color:#000
+  classDef stub fill:#f5f5f5,stroke:#bdbdbd,color:#616161,stroke-dasharray:3 3
+
+<!-- legend: 🔁 destroyed and recreated · ❗ removed · ⚠️ changed in place · ✅ new · 📤 no longer managed — stays in the cloud · 📥 brought under Terraform · ↪️ renamed in Terraform only, no change in the cloud · ⬜ unchanged · arrows = Terraform inputs between modules, not network connections -->

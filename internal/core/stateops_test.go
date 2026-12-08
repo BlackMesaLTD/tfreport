@@ -203,8 +203,8 @@ func TestStateOpsRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("MarshalReport: %v", err)
 	}
-	if !strings.Contains(string(data), `"schema_version": 2`) {
-		t.Error("marshalled report missing schema_version 2")
+	if !strings.Contains(string(data), `"schema_version": 3`) {
+		t.Error("report with a topology should be written as schema_version 3")
 	}
 	got, err := UnmarshalReport(data)
 	if err != nil {

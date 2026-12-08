@@ -1,9 +1,36 @@
 # Concept: plan diagrams (Mermaid + Eraser)
 
-Status: **building — phase 1 (fixture)**. Concept revised after review
+Status: **built** (phases 1–6 in one change). Concept revised after review
 (SRE, architect, network implementation engineer) and after researching icons
-and existing tools. Decisions D1, D2, D4–D6 open (see
-[Decisions needed](#decisions-needed)).
+and existing tools. Decisions D1, D2, D4–D6 were adopted as recommended and
+can still be changed (see [Decisions](#decisions-needed)).
+
+**As built** — where the implementation differs from the design below:
+
+- The diagram is built from the report plus its `Topology`
+  (`internal/diagram`), not attached to `BuildTree`: the tree added nothing
+  the renderer needed. Unchanged counts still come only from `Topology`.
+- Views shipped: `overview`, `in_context`, `changes_only` (D6 = b — no
+  `detail` view, no intra-module links).
+- Inside an opened module, nested-module resources are listed with their
+  nested call as a label prefix (`subnets · subnet #2`) rather than as
+  nested containers.
+- Per-document diagram budget: 20,000 characters for PR body / comment,
+  200,000 for the step summary; per-diagram caps 45,000 characters / 450
+  edges.
+- `--diagram-view` CLI flag overrides `output.diagram.view` for one run (the
+  delivery action uses it).
+- Raw `--target eraser|mermaid` with several `--report-file`s print one
+  diagram per report, separated by a comment line (not one combined
+  diagram).
+- Eraser delivery: `.github/action/diagram` (PNG artifact via
+  `returnImageAsFile`, editable Eraser file via `fileOptions.create`);
+  committing PNGs to the PR branch was not built.
+- Tests: `internal/diagram` goldens (3 views × 2 formats), a label fuzzer,
+  block / config / preset / target tests, `scripts/test_eraser_render.py`;
+  `.github/workflows/diagrams.yml` runs the Mermaid (mermaid-cli) and Eraser
+  (API, `ERASER_API_TOKEN`) end-to-end renders; `ci.yml` smoke-tests the
+  delivery action without a token.
 
 ## Idea
 
@@ -443,7 +470,8 @@ Rollout for a consumer repo:
 The first release ships under an rc tag and is checked on a real PR before
 promotion.
 
-## Decisions needed
+<a id="decisions-needed"></a>
+## Decisions (adopted as recommended)
 
 - **D1 — imports.** (a) each import as a node; (b) hidden, with a
   "📥 N imported" badge on the module; (c) one "N imported" node per type

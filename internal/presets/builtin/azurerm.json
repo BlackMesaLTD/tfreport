@@ -21605,6 +21605,9 @@
     },
     "azurerm_firewall": {
       "display_name": "firewall",
+      "icon": {
+        "eraser": "azure-firewalls"
+      },
       "attributes": {
         "dns_proxy_enabled": {
           "description": "Whether DNS proxy is enabled. It will forward DNS requests to the DNS servers when set to `true`. It will be set to `true` if `dns_servers` provided with a not empty list."
@@ -43369,6 +43372,9 @@
     },
     "azurerm_network_security_group": {
       "display_name": "NSG",
+      "icon": {
+        "eraser": "azure-network-security-groups"
+      },
       "attributes": {
         "access": {
           "description": "Specifies whether network traffic is allowed or denied. Possible values are `Allow` and `Deny`."
@@ -47404,6 +47410,9 @@
     },
     "azurerm_private_dns_zone": {
       "display_name": "private DNS zone",
+      "icon": {
+        "eraser": "azure-dns-zones"
+      },
       "attributes": {
         "name": {
           "description": "The name of the Private DNS Zone. Must be a valid domain name",
@@ -47475,6 +47484,9 @@
     },
     "azurerm_private_endpoint": {
       "display_name": "private endpoint",
+      "icon": {
+        "eraser": "azure-private-endpoints"
+      },
       "attributes": {
         "custom_network_interface_name": {
           "description": "The custom name of the network interface attached to the private endpoint",
@@ -47654,6 +47666,9 @@
     },
     "azurerm_public_ip": {
       "display_name": "public IP",
+      "icon": {
+        "eraser": "azure-public-ip-addresses"
+      },
       "attributes": {
         "allocation_method": {
           "description": "Defines the allocation method for this IP address. Possible values are `Static` or `Dynamic`."
@@ -48690,6 +48705,9 @@
     },
     "azurerm_resource_group": {
       "display_name": "resource group",
+      "icon": {
+        "eraser": "azure-resource-groups"
+      },
       "attributes": {
         "location": {
           "description": "The Azure Region where the Resource Group should exist. Changing this forces a new Resource Group to be created.",
@@ -49609,6 +49627,9 @@
     },
     "azurerm_route_table": {
       "display_name": "route table",
+      "icon": {
+        "eraser": "azure-route-tables"
+      },
       "attributes": {
         "address_prefix": {
           "description": "The destination to which the route applies. Can be CIDR (such as `10.1.0.0/16`) or [Azure Service Tag](https://docs.microsoft.com/azure/virtual-network/service-tags-overview) (such as `ApiManagement`, `AzureBackup` or `AzureMonitor`) format."
@@ -57636,6 +57657,9 @@
     },
     "azurerm_subnet": {
       "display_name": "subnet",
+      "icon": {
+        "eraser": "azure-subnet"
+      },
       "attributes": {
         "address_prefixes": {
           "description": "The address prefixes to use for the subnet."
@@ -61199,6 +61223,9 @@
     },
     "azurerm_virtual_network": {
       "display_name": "virtual network",
+      "icon": {
+        "eraser": "azure-virtual-networks"
+      },
       "attributes": {
         "address_space": {
           "description": "The address space that is used the virtual network."
@@ -61319,6 +61346,9 @@
     },
     "azurerm_virtual_network_gateway": {
       "display_name": "VPN gateway",
+      "icon": {
+        "eraser": "azure-virtual-network-gateways"
+      },
       "attributes": {
         "active_active": {
           "description": "If `true`, an active-active Virtual Network Gateway will be created. An active-active gateway requires a `HighPerformance` or an `UltraPerformance` SKU. If `false`, an active-standby gateway will be created. Defaults to `false`."
@@ -61718,6 +61748,9 @@
     },
     "azurerm_virtual_network_peering": {
       "display_name": "VNet peering",
+      "icon": {
+        "eraser": "azure-peerings"
+      },
       "attributes": {
         "allow_forwarded_traffic": {
           "description": "Controls if forwarded traffic from VMs in the remote virtual network is allowed. Defaults to `false`."

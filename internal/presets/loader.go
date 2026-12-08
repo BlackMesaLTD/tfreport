@@ -73,6 +73,23 @@ func DescriptionResolver(presets ...*Preset) func(resourceType, attrName string)
 	}
 }
 
+// EraserIcons maps resource type → Eraser icon name across the presets
+// (first preset wins on conflict, matching DisplayNames precedence).
+func EraserIcons(presets ...*Preset) map[string]string {
+	icons := make(map[string]string)
+	for _, p := range presets {
+		for resType, rp := range p.Resources {
+			if rp.Icon == nil || rp.Icon.Eraser == "" {
+				continue
+			}
+			if _, seen := icons[resType]; !seen {
+				icons[resType] = rp.Icon.Eraser
+			}
+		}
+	}
+	return icons
+}
+
 func parse(data []byte) (*Preset, error) {
 	var p Preset
 	if err := json.Unmarshal(data, &p); err != nil {
