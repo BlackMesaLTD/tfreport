@@ -1,0 +1,112 @@
+data.azurerm_client_config.current: Reading...
+data.azurerm_client_config.current: Read complete after 0s
+
+Terraform used the selected providers to generate the following execution
+plan. Resource actions are indicated with the following symbols:
+  + create
+  ~ update in-place
+ <= read (data resources)
+  . forget
+
+Terraform will perform the following actions:
+
+  # data.azurerm_client_config.current will be read during apply
+  # (depends on a resource or a module with changes pending)
+ <= data "azurerm_client_config" "current" {
+      + tenant_id = (known after apply)
+    }
+
+  # module.network.azurerm_network_security_group.app will be updated in-place
+  # (moved from module.network.azurerm_network_security_group.application)
+  ~ resource "azurerm_network_security_group" "app" {
+        id                  = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-net/providers/Microsoft.Network/networkSecurityGroups/nsg-app"
+        location            = "uksouth"
+        name                = "nsg-app"
+        resource_group_name = "rg-net"
+      ~ tags                = {
+          + "owner" = "network"
+        }
+        # (1 unchanged attribute hidden)
+    }
+
+  # module.network.azurerm_public_ip.edge will be created
+  + resource "azurerm_public_ip" "edge" {
+      + name = "pip-edge"
+    }
+
+  # module.network.azurerm_route_table.handover will no longer be managed by Terraform
+ . resource "azurerm_route_table" "handover" {
+        id                  = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-net/providers/Microsoft.Network/routeTables/rt-handover"
+        location            = "uksouth"
+        name                = "rt-handover"
+        resource_group_name = "rg-net"
+        route               = []
+    }
+
+  # module.network.azurerm_subnet.application has moved to module.network.azurerm_subnet.app
+    resource "azurerm_subnet" "app" {
+        id                   = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-net/providers/Microsoft.Network/virtualNetworks/vnet-hub/subnets/snet-app"
+        name                 = "snet-app"
+        resource_group_name  = "rg-net"
+        virtual_network_name = "vnet-hub"
+        # (2 unchanged attributes hidden)
+    }
+
+  # module.network.azurerm_subnet.identity will be imported
+    resource "azurerm_subnet" "identity" {
+        name = "snet-identity"
+    }
+
+  # module.network.azurerm_subnet.legacy will be imported
+    resource "azurerm_subnet" "legacy" {
+        id                   = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-net/providers/Microsoft.Network/virtualNetworks/vnet-hub/subnets/snet-legacy"
+        name                 = "snet-legacy"
+        resource_group_name  = "rg-net"
+        virtual_network_name = "vnet-hub"
+    }
+
+  # module.network.azurerm_subnet.shared will be imported
+  # (moved from module.network.azurerm_subnet.common)
+    resource "azurerm_subnet" "shared" {
+        id                   = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-net/providers/Microsoft.Network/virtualNetworks/vnet-hub/subnets/snet-shared"
+        name                 = "snet-shared"
+        resource_group_name  = "rg-net"
+        virtual_network_name = "vnet-hub"
+    }
+
+  # module.network.azurerm_virtual_network.hub will be updated in-place
+  # (imported from "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-net/providers/Microsoft.Network/virtualNetworks/vnet-hub")
+  ~ resource "azurerm_virtual_network" "hub" {
+        address_space       = [
+            "10.0.0.0/16",
+        ]
+        id                  = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-net/providers/Microsoft.Network/virtualNetworks/vnet-hub"
+        location            = "uksouth"
+        name                = "vnet-hub"
+        resource_group_name = "rg-net"
+      ~ tags                = {
+          + "env" = "prod"
+        }
+        # (4 unchanged attributes hidden)
+    }
+
+  # module.spoke_old.azurerm_subnet.this has moved to module.spoke["app"].azurerm_subnet.this
+    resource "azurerm_subnet" "this" {
+        name = "snet-spoke"
+    }
+
+  # module.spoke_old.azurerm_virtual_network.this has moved to module.spoke["app"].azurerm_virtual_network.this
+    resource "azurerm_virtual_network" "this" {
+        name = "vnet-app"
+    }
+
+Plan: 3 to import, 1 to add, 2 to change, 0 to destroy, 1 to forget.
+
+Warning: Some objects will no longer be managed by Terraform
+
+If you apply this plan, Terraform will discard its tracking information for
+the following objects, but it will not delete them:
+ - module.network.azurerm_route_table.handover
+
+After applying this plan, Terraform will no longer manage these objects. You
+will need to import them into Terraform to manage them again.

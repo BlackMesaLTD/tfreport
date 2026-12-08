@@ -12,8 +12,32 @@ import (
 //	# azurerm_resource_group.rg will be created
 //	# module.nsg["app"].azurerm_network_security_group.nsg must be replaced
 //
-// It captures the resource address (group 1).
-var markerRe = regexp.MustCompile(`(?m)^\s*#\s+(\S+)\s+(?:will be|must be|has been)`)
+//	# module.vnet.azurerm_subnet.old has moved to module.vnet.azurerm_subnet.new
+//	# module.vnet.azurerm_route_table.rt will no longer be managed by Terraform
+//
+// Group 1 is the address in the header. For "has moved to" headers terraform
+// names the *old* address first; group 2 captures the new one, which is the
+// address the plan JSON (and so the report) uses. See markerAddress.
+var markerRe = regexp.MustCompile(`(?m)^\s*#\s+(\S+)\s+(?:will be|must be|has been|will no longer be managed|has moved to\s+(\S+))`)
+
+// markerAddress returns the address a marker submatch should be keyed under:
+// the destination of a move, otherwise the header's own address.
+func markerAddress(sm []string) string {
+	if len(sm) > 2 && sm[2] != "" {
+		return sm[2]
+	}
+	return sm[1]
+}
+
+// annotationRe matches terraform's per-resource notes that follow a marker
+// line and carry state-operation context, e.g.
+//
+//	# (moved from module.vnet.azurerm_subnet.old)
+//	# (imported from "/subscriptions/…")
+//	# (config will be generated)
+//
+// CollapseUnchanged always keeps them, like marker lines.
+var annotationRe = regexp.MustCompile(`^\s*#\s+\((?:moved from|imported from|config will be generated)\b`)
 
 // ParseTextPlan splits terraform text plan output into per-resource blocks
 // keyed by resource address. Each block runs from its marker line
@@ -41,7 +65,7 @@ func ParseTextPlan(text string) map[string]string {
 
 	blocks := make(map[string]string, len(matches))
 	for i, sm := range submatches {
-		address := sm[1]
+		address := markerAddress(sm)
 		start := matches[i][0]
 		var end int
 		if i+1 < len(matches) {
@@ -169,7 +193,8 @@ func IsChangeLine(line string) bool {
 //
 // marker, keeping `keep` context lines on either side of every changed line
 // (the same idea as unified-diff context). Resource marker lines
-// ("# <address> will be updated in-place") are always kept so a block never
+// ("# <address> will be updated in-place") and state-operation notes
+// ("# (moved from …)", "# (imported from …)") are always kept so a block never
 // loses its identity. A run is only collapsed when doing so hides at least
 // two lines AND the marker is shorter than the bytes it replaces, so the
 // result is never larger than the input. keep < 0 disables collapsing and
@@ -209,7 +234,7 @@ func CollapseUnchanged(text string, keep int) string {
 	}
 
 	for _, line := range lines {
-		if IsChangeLine(line) || markerRe.MatchString(line) || hiddenRunRe.MatchString(line) {
+		if IsChangeLine(line) || markerRe.MatchString(line) || annotationRe.MatchString(line) || hiddenRunRe.MatchString(line) {
 			flush()
 			out = append(out, line)
 			continue

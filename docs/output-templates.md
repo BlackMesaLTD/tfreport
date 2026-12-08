@@ -378,6 +378,11 @@ Native terraform plan text blocks, budget-aware. Only produces output when
 you passed `--text-plan-file plan.txt` to tfreport (or the report was loaded
 from a JSON with `text_plan_blocks` populated).
 
+Blocks are keyed by resource address. Moves (`# OLD has moved to NEW`) are
+keyed under the **new** address, matching the plan JSON; forgets
+(`# X will no longer be managed by Terraform`) and imports
+(`# X will be imported`) get their own blocks too.
+
 **Template:**
 ```tmpl
 {{ text_plan }}

@@ -226,7 +226,9 @@ side of every changed line (unified-diff style):
            # ... (8 unchanged lines hidden)
 ```
 
-Rules: the resource marker line is always kept; `-/+` replace headers and
+Rules: the resource marker line and terraform's state-operation notes
+(`# (moved from …)`, `# (imported from …)`, `# (config will be generated)`)
+are always kept; `-/+` replace headers and
 `<=` data reads count as changes; a run is only folded when it saves at
 least one line; the marker inherits the indentation of the first hidden
 line. Collapsing runs before the byte budget is charged, so it stretches
