@@ -30,12 +30,6 @@ m_module_vm_0dd19e [label: "✅ vm · 4 instances", icon: terraform, color: "#2e
   }
 }
 m_module_vnet_824ad2 [label: "✅ vnet", icon: terraform, color: "#2e7d32"] {
-  w_n_vnet_managed_module_vnet_6eb7a7 [label: "✅ nsg db · NSG network_security_group", color: "#2e7d32"] {
-    n_vnet_managed_module_vnet_6eb7a7 [label: "NSG", icon: azure-network-security-groups, color: "#2e7d32"]
-  }
-  w_n_vnet_create_managed_azur_203ca0 [label: "✅ 11 NSG rules", color: "#2e7d32"] {
-    n_vnet_create_managed_azur_203ca0 [label: "NSG rules", icon: azure-network-security-groups, color: "#2e7d32"]
-  }
   w_n_vnet_managed_module_vnet_6733cb [label: "✅ subnet subnet db", color: "#2e7d32"] {
     n_vnet_managed_module_vnet_6733cb [label: "subnet", icon: azure-subnet, color: "#2e7d32"]
   }
@@ -45,11 +39,21 @@ m_module_vnet_824ad2 [label: "✅ vnet", icon: terraform, color: "#2e7d32"] {
   w_n_vnet_managed_module_vnet_f3eed9 [label: "✅ subnet route table association subnet_route_table_association db", color: "#2e7d32"] {
     n_vnet_managed_module_vnet_f3eed9 [label: "subnet route table association", icon: azure-route-tables, color: "#2e7d32"]
   }
+  m_call_module_vnet_module_11e9be [label: "✅ nsg · 4 instances", icon: terraform, color: "#2e7d32"] {
+    w_n_vnet_managed_module_vnet_6eb7a7 [label: "✅ db · NSG network_security_group", color: "#2e7d32"] {
+      n_vnet_managed_module_vnet_6eb7a7 [label: "NSG", icon: azure-network-security-groups, color: "#2e7d32"]
+    }
+    w_n_vnet_create_managed_azur_203ca0 [label: "✅ 11 NSG rules", color: "#2e7d32"] {
+      n_vnet_create_managed_azur_203ca0 [label: "NSG rules", icon: azure-network-security-groups, color: "#2e7d32"]
+    }
+  }
 }
 m_module_bootstrap_e810f1 --> m_module_rt_custom_b70113: resource_group
 m_module_bootstrap_e810f1 --> m_module_vm_0dd19e: resource_group
 m_module_bootstrap_e810f1 --> m_module_vnet_824ad2: bootstrap, subnets
+m_module_bootstrap_e810f1 --> m_call_module_vnet_module_11e9be: for_each, resource_group, sibling_prefixes
 m_module_rt_custom_b70113 --> m_module_vnet_824ad2: subnets
+m_module_rt_custom_b70113 --> m_call_module_vnet_module_11e9be: for_each, sibling_prefixes
 m_module_vnet_824ad2 --> m_module_monitor_ed04b5: vnet_id
 m_module_vnet_824ad2 --> m_module_peering_78f9e3: spoke
 m_module_vnet_824ad2 --> m_module_vm_0dd19e: subnet_id

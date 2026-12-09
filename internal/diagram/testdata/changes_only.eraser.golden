@@ -40,8 +40,10 @@ m_module_vnet_824ad2 [label: "🔁 vnet", icon: terraform, color: "#c62828"] {
   w_n_vnet_managed_module_vnet_cf8cad [label: "🔁 terraform data gateway", color: "#c62828"] {
     n_vnet_managed_module_vnet_cf8cad [label: "terraform data", color: "#c62828"]
   }
-  w_n_vnet_managed_module_vnet_332fca [label: "✅ subnets · terraform data subnet #2", color: "#2e7d32"] {
-    n_vnet_managed_module_vnet_332fca [label: "terraform data", color: "#2e7d32"]
+  m_call_module_vnet_module_547c14 [label: "✅ subnets", icon: terraform, color: "#2e7d32"] {
+    w_n_vnet_managed_module_vnet_332fca [label: "✅ terraform data subnet #2", color: "#2e7d32"] {
+      n_vnet_managed_module_vnet_332fca [label: "terraform data", color: "#2e7d32"]
+    }
   }
 }
 leaving_terraform [label: "📤 Leaving Terraform", color: "#6d4c41"] {

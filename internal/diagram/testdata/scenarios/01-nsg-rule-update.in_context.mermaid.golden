@@ -5,21 +5,26 @@ flowchart LR
   m_module_rt_custom_b70113["rt_custom"]:::unchanged
   m_module_vm_0dd19e["vm · 3 instances"]:::unchanged
   subgraph m_module_vnet_824ad2["⚠️ vnet"]
-    n_vnet_managed_module_vnet_bb6adb["⚠️ nsg app · NSG rule extra https"]:::update
-    n_vnet_unchanged_azurerm_n_4354df["3 NSGs unchanged"]:::unchanged
-    n_vnet_unchanged_azurerm_n_c98f7c["11 NSG rules unchanged"]:::unchanged
-    n_vnet_unchanged_azurerm_s_15f0bb["3 subnets unchanged"]:::unchanged
-    n_vnet_unchanged_azurerm_s_6b9c65["3 subnet network security group associations unchanged"]:::unchanged
-    n_vnet_unchanged_azurerm_s_9cc1f4["3 subnet route table associations unchanged"]:::unchanged
-    n_vnet_unchanged_azurerm_v_748b3a["1 virtual network unchanged"]:::unchanged
+    n_vnet_unchanged_module_vn_374e80["3 subnets"]:::unchanged
+    n_vnet_unchanged_module_vn_d47bd8["3 subnet network security group associations"]:::unchanged
+    n_vnet_unchanged_module_vn_7db503["3 subnet route table associations"]:::unchanged
+    n_vnet_unchanged_module_vn_3ad183["1 virtual network"]:::unchanged
+    subgraph m_call_module_vnet_module_11e9be["⚠️ nsg · 3 instances"]
+      n_vnet_managed_module_vnet_bb6adb["⚠️ app · NSG rule extra https"]:::update
+      n_vnet_unchanged_module_vn_db13dc["3 NSGs"]:::unchanged
+      n_vnet_unchanged_module_vn_d61d71["11 NSG rules"]:::unchanged
+    end
   end
   m_module_bootstrap_e810f1 -.->|resource_group| m_module_rt_custom_b70113
   m_module_bootstrap_e810f1 -.->|resource_group| m_module_vm_0dd19e
   m_module_bootstrap_e810f1 -.->|bootstrap, subnets| m_module_vnet_824ad2
+  m_module_bootstrap_e810f1 -.->|for_each, resource_group, sibling_prefixes| m_call_module_vnet_module_11e9be
   m_module_rt_custom_b70113 -.->|subnets| m_module_vnet_824ad2
+  m_module_rt_custom_b70113 -.->|for_each, sibling_prefixes| m_call_module_vnet_module_11e9be
   m_module_vnet_824ad2 -.->|vnet_id| m_module_monitor_ed04b5
   m_module_vnet_824ad2 -.->|spoke| m_module_peering_78f9e3
   m_module_vnet_824ad2 -.->|subnet_id| m_module_vm_0dd19e
+  class m_call_module_vnet_module_11e9be update
   class m_module_vnet_824ad2 update
   classDef replace fill:#fbd5d5,stroke:#c62828,color:#000,stroke-dasharray:5 3
   classDef delete fill:#fbd5d5,stroke:#c62828,color:#000

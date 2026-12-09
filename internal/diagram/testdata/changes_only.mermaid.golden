@@ -19,7 +19,9 @@ flowchart LR
   end
   subgraph m_module_vnet_824ad2["🔁 vnet"]
     n_vnet_managed_module_vnet_cf8cad["🔁 terraform data gateway"]:::replace
-    n_vnet_managed_module_vnet_332fca["✅ subnets · terraform data subnet #35;2"]:::create
+    subgraph m_call_module_vnet_module_547c14["✅ subnets"]
+      n_vnet_managed_module_vnet_332fca["✅ terraform data subnet #35;2"]:::create
+    end
   end
   subgraph leaving_terraform["📤 Leaving Terraform"]
     subgraph m_module_legacy_f5c7e0["📤 legacy"]
@@ -35,6 +37,7 @@ flowchart LR
   class m_module_bootstrap_e810f1 move
   class m_module_nsg_e7fd47 delete
   class m_module_spoke_60e663 move
+  class m_call_module_vnet_module_547c14 create
   class m_module_vnet_824ad2 replace
   class m_module_legacy_f5c7e0 forget
   class leaving_terraform forget

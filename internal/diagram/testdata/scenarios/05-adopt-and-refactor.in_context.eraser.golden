@@ -6,14 +6,13 @@ m_module_972265 [label: "📥 root module", icon: terraform, color: "#6a1b9a"] {
   }
 }
 m_module_bootstrap_e810f1 [label: "❗ bootstrap", icon: terraform, color: "#c62828"] {
-  w_n_bootstrap_managed_module_e1975f [label: "❗ storage_policy #0 · subnet service endpoint storage policy subnet_service_endpoint_storage_policy", color: "#c62828"] {
-    n_bootstrap_managed_module_e1975f [label: "subnet service endpoint storage policy", icon: azure-service-endpoint-policies, color: "#c62828"]
+  m_call_module_bootstrap_mo_32f2dd [label: "default_rt", icon: terraform, color: "#bdbdbd"]
+  m_call_module_bootstrap_mo_76f6ec [label: "rg · 2 instances", icon: terraform, color: "#bdbdbd"]
+  m_call_module_bootstrap_mo_07e97d [label: "❗ storage_policy", icon: terraform, color: "#c62828"] {
+    w_n_bootstrap_managed_module_e1975f [label: "❗ #0 · subnet service endpoint storage policy subnet_service_endpoint_storage_policy", color: "#c62828"] {
+      n_bootstrap_managed_module_e1975f [label: "subnet service endpoint storage policy", icon: azure-service-endpoint-policies, color: "#c62828"]
+    }
   }
-  n_bootstrap_unchanged_azur_f9f0e6 [label: "2 management locks unchanged", icon: lock, color: "#bdbdbd"]
-  n_bootstrap_unchanged_azur_4d52a9 [label: "2 resource groups unchanged", icon: azure-resource-groups, color: "#bdbdbd"]
-  n_bootstrap_unchanged_azur_06efb3 [label: "1 role assignment unchanged", icon: id-card, color: "#bdbdbd"]
-  n_bootstrap_unchanged_azur_1d8870 [label: "1 route unchanged", icon: azure-route-tables, color: "#bdbdbd"]
-  n_bootstrap_unchanged_azur_813135 [label: "1 route table unchanged", icon: azure-route-tables, color: "#bdbdbd"]
 }
 m_module_monitor_ed04b5 [label: "monitor", icon: terraform, color: "#bdbdbd"]
 m_module_peering_78f9e3 [label: "⚠️ peering · 2 instances", icon: terraform, color: "#b58900"] {
@@ -23,7 +22,9 @@ m_module_peering_78f9e3 [label: "⚠️ peering · 2 instances", icon: terraform
   w_n_peering_managed_module_p_1055a2 [label: "⚠️📥 hub-b · VNet peering spoke_to_hub", color: "#b58900"] {
     n_peering_managed_module_p_1055a2 [label: "VNet peering", icon: azure-peerings, color: "#b58900"]
   }
-  n_peering_unchanged_azurer_c3f422 [label: "2 VNet peerings unchanged", icon: azure-peerings, color: "#bdbdbd"]
+  w_n_peering_unchanged_module_883924 [label: "2 VNet peerings", color: "#bdbdbd"] {
+    n_peering_unchanged_module_883924 [label: "VNet peerings", icon: azure-peerings, color: "#bdbdbd"]
+  }
 }
 m_module_rt_custom_b70113 [label: "rt_custom", icon: terraform, color: "#bdbdbd"]
 m_module_vm_0dd19e [label: "↪️ vm · 3 instances", icon: terraform, color: "#1565c0"] {
@@ -48,11 +49,13 @@ m_module_vm_0dd19e [label: "↪️ vm · 3 instances", icon: terraform, color: "
   w_n_vm_managed_module_vm_vm_c56573 [label: "↪️ vm-web-01 · NIC network_interface", color: "#1565c0"] {
     n_vm_managed_module_vm_vm_c56573 [label: "NIC", icon: azure-network-interfaces, color: "#1565c0"]
   }
-  w_n_vm_managed_module_vm_vm_b7f09c [label: "↪️ vm-web-01 · public_ip #0 · public IP public_ip", color: "#1565c0"] {
-    n_vm_managed_module_vm_vm_b7f09c [label: "public IP", icon: azure-public-ip-addresses, color: "#1565c0"]
-  }
   w_n_vm_managed_module_vm_vm_0d8a76 [label: "↪️ vm-app-01 · virtual machine data disk attachment virtual_machine_data_disk_attachment #0", color: "#1565c0"] {
     n_vm_managed_module_vm_vm_0d8a76 [label: "virtual machine data disk attachment", icon: azure-disks, color: "#1565c0"]
+  }
+  m_call_module_vm_module_pu_e2dc07 [label: "↪️ public_ip", icon: terraform, color: "#1565c0"] {
+    w_n_vm_managed_module_vm_vm_b7f09c [label: "↪️ vm-web-01 · #0 · public IP public_ip", color: "#1565c0"] {
+      n_vm_managed_module_vm_vm_b7f09c [label: "public IP", icon: azure-public-ip-addresses, color: "#1565c0"]
+    }
   }
 }
 m_module_vnet_824ad2 [label: "vnet", icon: terraform, color: "#bdbdbd"]
@@ -72,6 +75,8 @@ leaving_terraform [label: "📤 Leaving Terraform", color: "#6d4c41"] {
 m_module_bootstrap_e810f1 --> m_module_rt_custom_b70113: resource_group
 m_module_bootstrap_e810f1 --> m_module_vm_0dd19e: resource_group
 m_module_bootstrap_e810f1 --> m_module_vnet_824ad2: bootstrap, subnets
+m_call_module_bootstrap_mo_76f6ec --> m_call_module_bootstrap_mo_32f2dd: resource_group
+m_call_module_bootstrap_mo_76f6ec --> m_call_module_bootstrap_mo_07e97d: resource_group
 m_module_rt_custom_b70113 --> m_module_vnet_824ad2: subnets
 m_module_vnet_824ad2 --> m_module_monitor_ed04b5: vnet_id
 m_module_vnet_824ad2 --> m_module_peering_78f9e3: spoke

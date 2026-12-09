@@ -7,7 +7,9 @@ m_module_972265 [label: "⚠️ root module", icon: terraform, color: "#b58900"]
   w_n_managed_terraform_data_3627c0 [label: "📥 terraform data imported_rt", color: "#6a1b9a"] {
     n_managed_terraform_data_3627c0 [label: "terraform data", color: "#6a1b9a"]
   }
-  n_unchanged_terraform_dat_6a38f3 [label: "1 terraform data unchanged", color: "#bdbdbd"]
+  w_n_unchanged_terraform_dat_c5c80b [label: "1 terraform data", color: "#bdbdbd"] {
+    n_unchanged_terraform_dat_c5c80b [label: "terraform data", color: "#bdbdbd"]
+  }
 }
 m_module_bootstrap_e810f1 [label: "↪️ bootstrap", icon: terraform, color: "#1565c0"] {
   w_n_bootstrap_managed_module_89fe6b [label: "↪️ terraform data resource_group", color: "#1565c0"] {
@@ -41,10 +43,17 @@ m_module_vnet_824ad2 [label: "🔁 vnet", icon: terraform, color: "#c62828"] {
   w_n_vnet_managed_module_vnet_cf8cad [label: "🔁 terraform data gateway", color: "#c62828"] {
     n_vnet_managed_module_vnet_cf8cad [label: "terraform data", color: "#c62828"]
   }
-  w_n_vnet_managed_module_vnet_332fca [label: "✅ subnets · terraform data subnet #2", color: "#2e7d32"] {
-    n_vnet_managed_module_vnet_332fca [label: "terraform data", color: "#2e7d32"]
+  w_n_vnet_unchanged_module_vn_61e2dd [label: "1 terraform data", color: "#bdbdbd"] {
+    n_vnet_unchanged_module_vn_61e2dd [label: "terraform data", color: "#bdbdbd"]
   }
-  n_vnet_unchanged_terraform_4bc426 [label: "3 terraform datas unchanged", color: "#bdbdbd"]
+  m_call_module_vnet_module_547c14 [label: "✅ subnets", icon: terraform, color: "#2e7d32"] {
+    w_n_vnet_managed_module_vnet_332fca [label: "✅ terraform data subnet #2", color: "#2e7d32"] {
+      n_vnet_managed_module_vnet_332fca [label: "terraform data", color: "#2e7d32"]
+    }
+    w_n_vnet_unchanged_module_vn_3dd7e7 [label: "2 terraform datas", color: "#bdbdbd"] {
+      n_vnet_unchanged_module_vn_3dd7e7 [label: "terraform datas", color: "#bdbdbd"]
+    }
+  }
 }
 leaving_terraform [label: "📤 Leaving Terraform", color: "#6d4c41"] {
   m_module_legacy_f5c7e0 [label: "📤 legacy", icon: terraform, color: "#6d4c41"] {

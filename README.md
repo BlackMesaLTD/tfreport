@@ -128,7 +128,8 @@ Two layers of test coverage live alongside this:
 
 ## Plan diagrams
 
-tfreport can draw the plan: **module calls as containers**, the **links
+tfreport can draw the plan: **module calls as containers** (inner module
+calls nested inside their parent), the **links
 between modules** (labelled with the input that carries the value — e.g.
 `rg_name` from a bootstrap module into a virtual-network module), and
 **resources coloured by change** — the same vocabulary as the tables

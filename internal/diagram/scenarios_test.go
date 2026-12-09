@@ -87,7 +87,7 @@ func TestScenarioParity(t *testing.T) {
 		for _, v := range []View{ViewOverview, ViewInContext, ViewChangesOnly} {
 			g := Build(r, scenarioOptions(t, v))
 			mm, er := Mermaid(g, "LR"), Eraser(g, "LR")
-			for _, grp := range g.Groups {
+			for _, grp := range allGroups(g.Groups) {
 				for _, want := range []string{grp.ID, eraserText(grp.Title())} {
 					if !strings.Contains(er, want) {
 						t.Errorf("%s/%s: Eraser lacks %q", name, v, want)
@@ -99,17 +99,13 @@ func TestScenarioParity(t *testing.T) {
 					}
 				}
 				for _, n := range grp.Nodes {
-					// Eraser: a changed node's title sits on its wrapper,
-					// the icon inside is captioned with its type.
-					erTitle := n.ID + " [label: \"" + eraserText(n.Title()) + "\""
-					if n.Kind != KindUnchanged {
-						erTitle = wrapperID(n.ID) + " [label: \"" + eraserText(n.Title()) + "\""
-						if !strings.Contains(er, n.ID+" [label: \""+eraserText(n.Type)+"\"") {
-							t.Errorf("%s/%s: Eraser node %s not captioned %q", name, v, n.ID, n.Type)
-						}
+					// Eraser: every node's title sits on its wrapper; the
+					// icon inside is captioned with its type.
+					if !strings.Contains(er, "\n"+indentOf(er, wrapperID(n.ID))+wrapperID(n.ID)+" [label: \""+eraserText(n.Title())+"\"") {
+						t.Errorf("%s/%s: Eraser wrapper for %s missing or retitled", name, v, n.ID)
 					}
-					if !strings.Contains(er, erTitle) {
-						t.Errorf("%s/%s: Eraser node %s missing or retitled", name, v, n.ID)
+					if !strings.Contains(er, " "+n.ID+" [label: \""+eraserText(n.Type)+"\"") {
+						t.Errorf("%s/%s: Eraser node %s not captioned %q", name, v, n.ID, n.Type)
 					}
 					if !strings.Contains(mm, n.ID+"[\""+mermaidEscape(n.Title())+"\"]") {
 						t.Errorf("%s/%s: Mermaid node %s missing or retitled", name, v, n.ID)
@@ -129,31 +125,32 @@ func TestScenarioShapes(t *testing.T) {
 	type want struct {
 		group  string // top-level group label prefix
 		kind   Kind
-		titles []string // node titles that must appear in the group (changes_only)
+		titles []string // node titles that must appear in the group or its inner calls (changes_only)
+		inner  []string // inner module container titles (any depth)
 	}
 	cases := map[string][]want{
 		"01-nsg-rule-update": {
-			{"vnet", KindUpdate, []string{"⚠️ nsg app · NSG rule extra https"}},
+			{"vnet", KindUpdate, []string{"⚠️ app · NSG rule extra https"}, []string{"⚠️ nsg · 3 instances"}},
 		},
 		"02-subnet-resize": {
-			{"vnet", KindUpdate, []string{"⚠️ subnet subnet app", "⚠️ 6 NSG rules"}},
+			{"vnet", KindUpdate, []string{"⚠️ subnet subnet app", "⚠️ 6 NSG rules"}, []string{"⚠️ nsg · 3 instances"}},
 		},
 		"03-subnet-replace": {
-			{"vnet", KindReplace, []string{"🔁 subnet subnet app", "🔁 nsg app · NSG network_security_group", "🔁 4 NSG rules"}},
-			{"vm", KindReplace, []string{"🔁 app-01 · NIC network_interface", "🔁 app-01 · Linux VM linux_virtual_machine", "🔁 app-02 · Linux VM linux_virtual_machine"}},
+			{"vnet", KindReplace, []string{"🔁 subnet subnet app", "🔁 app · NSG network_security_group", "🔁 4 NSG rules"}, []string{"🔁 nsg · 3 instances"}},
+			{"vm", KindReplace, []string{"🔁 app-01 · NIC network_interface", "🔁 app-01 · Linux VM linux_virtual_machine", "🔁 app-02 · Linux VM linux_virtual_machine"}, nil},
 		},
 		"04-new-workload": {
-			{"vnet", KindCreate, []string{"✅ subnet subnet db", "✅ 11 NSG rules"}},
-			{"vm", KindCreate, []string{"✅ db-01 · Linux VM linux_virtual_machine"}},
-			{"peering", KindCreate, nil},
-			{"rt_custom", KindCreate, nil},
+			{"vnet", KindCreate, []string{"✅ subnet subnet db", "✅ 11 NSG rules"}, []string{"✅ nsg · 4 instances"}},
+			{"vm", KindCreate, []string{"✅ db-01 · Linux VM linux_virtual_machine"}, nil},
+			{"peering", KindCreate, nil, nil},
+			{"rt_custom", KindCreate, nil, nil},
 		},
 		"05-adopt-and-refactor": {
-			{"root module", KindImport, []string{"📥 network ddos protection plan network_ddos_protection_plan"}},
-			{"bootstrap", KindDelete, nil},
-			{"peering", KindUpdate, []string{"⚠️📥 hub-b · VNet peering spoke_to_hub"}},
-			{"vm", KindMove, []string{"↪️ vm-web-01 · public_ip #0 · public IP public_ip"}},
-			{"flow_logs", KindForget, []string{"📤 network watcher flow log network_watcher_flow_log app"}},
+			{"root module", KindImport, []string{"📥 network ddos protection plan network_ddos_protection_plan"}, nil},
+			{"bootstrap", KindDelete, nil, []string{"❗ storage_policy"}},
+			{"peering", KindUpdate, []string{"⚠️📥 hub-b · VNet peering spoke_to_hub"}, nil},
+			{"vm", KindMove, []string{"↪️ vm-web-01 · #0 · public IP public_ip"}, []string{"↪️ public_ip"}},
+			{"flow_logs", KindForget, []string{"📤 network watcher flow log network_watcher_flow_log app"}, nil},
 		},
 	}
 	for name, wants := range cases {
@@ -168,8 +165,13 @@ func TestScenarioShapes(t *testing.T) {
 				t.Errorf("%s: group %q kind %s, want %s", name, w.group, grp.Kind, w.kind)
 			}
 			titles := map[string]bool{}
-			for _, n := range grp.Nodes {
+			for _, n := range allNodes([]Group{grp}) {
 				titles[n.Title()] = true
+			}
+			for _, cg := range w.inner {
+				if !hasInner(grp, cg) {
+					t.Errorf("%s: group %q lacks inner module container %q", name, w.group, cg)
+				}
 			}
 			for _, tt := range w.titles {
 				if !titles[tt] {
@@ -178,4 +180,33 @@ func TestScenarioShapes(t *testing.T) {
 			}
 		}
 	}
+}
+
+func hasInner(g Group, title string) bool {
+	for _, cg := range g.Groups {
+		if cg.Title() == title || hasInner(cg, title) {
+			return true
+		}
+	}
+	return false
+}
+
+func allGroups(groups []Group) []Group {
+	var out []Group
+	for _, g := range groups {
+		out = append(out, g)
+		out = append(out, allGroups(g.Groups)...)
+	}
+	return out
+}
+
+// indentOf returns the leading spaces of the line declaring id in out.
+func indentOf(out, id string) string {
+	for _, line := range strings.Split(out, "\n") {
+		trimmed := strings.TrimLeft(line, " ")
+		if strings.HasPrefix(trimmed, id+" ") {
+			return line[:len(line)-len(trimmed)]
+		}
+	}
+	return "\x00" // not found: never matches
 }

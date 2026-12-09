@@ -90,14 +90,26 @@ func TestBuild_Views(t *testing.T) {
 	if vnet.Collapsed || vnet.Kind != KindReplace {
 		t.Errorf("in_context vnet = %+v", vnet)
 	}
-	var unchanged bool
-	for _, n := range vnet.Nodes {
-		if n.Kind == KindUnchanged && strings.HasPrefix(n.Label, "3 ") {
-			unchanged = true
+	// Inner module calls are containers of their own: vnet holds its own
+	// unchanged vnet resource, and the nested subnets call holds the new
+	// subnet plus the two unchanged ones.
+	hasNode := func(nodes []Node, kind Kind, label string) bool {
+		for _, n := range nodes {
+			if n.Kind == kind && n.Label == label {
+				return true
+			}
 		}
+		return false
 	}
-	if !unchanged {
-		t.Errorf("in_context vnet should show 3 unchanged (vnet + 2 nested subnets): %+v", vnet.Nodes)
+	if !hasNode(vnet.Nodes, KindUnchanged, "1 terraform data") {
+		t.Errorf("in_context vnet should show its own 1 unchanged resource: %+v", vnet.Nodes)
+	}
+	if len(vnet.Groups) != 1 || vnet.Groups[0].Label != "subnets" || vnet.Groups[0].Kind != KindCreate ||
+		vnet.Groups[0].Icon != DefaultModuleIcon || vnet.Groups[0].Path != "module.vnet.module.subnets" {
+		t.Fatalf("in_context vnet should contain the subnets call as a container: %+v", vnet.Groups)
+	}
+	if sub := vnet.Groups[0]; !hasNode(sub.Nodes, KindUnchanged, "2 terraform datas") || !hasNode(sub.Nodes, KindCreate, "terraform data subnet #2") {
+		t.Errorf("subnets container nodes: %+v", sub.Nodes)
 	}
 	if mon, _ := groupByLabel(ic, "monitor"); !mon.Collapsed {
 		t.Error("in_context: unchanged monitor should stay collapsed")
@@ -209,23 +221,21 @@ func TestMermaid_LeavingContainerClassed(t *testing.T) {
 	}
 }
 
-// Eraser icon nodes have no filled backdrop, so a changed resource sits in
-// its own coloured container; unchanged ones stay bare icons.
+// Eraser icon nodes have no filled backdrop, so every resource sits in its
+// own container in its own colour — an unchanged one inside a changed
+// module stays visibly unchanged (pale grey), not on the module's colour.
 func TestEraser_ChangedNodesWrapped(t *testing.T) {
 	g := Build(fixtureReport(t), Options{View: ViewInContext, GroupSameTypeAbove: 3, Neighbors: true,
 		DisplayNames: map[string]string{"terraform_data": "data"}})
 	out := Eraser(g, "LR")
 	var changed, unchanged int
-	for _, grp := range g.Groups {
-		for _, n := range grp.Nodes {
+	for _, n := range allNodes(g.Groups) {
+		{
 			if n.Kind == KindUnchanged {
 				unchanged++
-				if strings.Contains(out, wrapperID(n.ID)) {
-					t.Errorf("unchanged node %s is wrapped", n.ID)
-				}
-				continue
+			} else {
+				changed++
 			}
-			changed++
 			colour := n.Kind.Style().Stroke
 			wrap := wrapperID(n.ID) + ` [label: "` + eraserText(n.Title()) + `", color: "` + colour + `"] {`
 			if !strings.Contains(out, wrap) {
@@ -255,6 +265,72 @@ func TestModuleIcon_DefaultTerraform(t *testing.T) {
 	}
 	if !strings.Contains(Eraser(g, "LR"), "icon: terraform") {
 		t.Error("Eraser output lacks the terraform icon")
+	}
+}
+
+// allNodes collects the nodes of groups and all their inner groups.
+func allNodes(groups []Group) []Node {
+	var out []Node
+	for _, g := range groups {
+		out = append(out, g.Nodes...)
+		out = append(out, allNodes(g.Groups)...)
+	}
+	return out
+}
+
+// Arrows land on the inner call that consumes the input when it is drawn,
+// labelled with that call's own input names.
+func TestBuild_EdgesToInnerCalls(t *testing.T) {
+	g := Build(scenarioReport(t, "02-subnet-resize"), scenarioOptions(t, ViewInContext))
+	vnet, _ := groupByLabel(g, "vnet")
+	var nsg Group
+	for _, cg := range vnet.Groups {
+		if cg.Path == "module.vnet.module.nsg" {
+			nsg = cg
+		}
+	}
+	if nsg.ID == "" || nsg.Label != "nsg · 3 instances" || nsg.Kind != KindUpdate || nsg.Marker != "⚠️" {
+		t.Fatalf("vnet.nsg container: %+v", nsg)
+	}
+	boot, _ := groupByLabel(g, "bootstrap")
+	var found bool
+	for _, e := range g.Edges {
+		if e.From == boot.ID && e.To == nsg.ID {
+			found = true
+			if !strings.Contains(e.Label, "resource_group") {
+				t.Errorf("bootstrap → vnet.nsg label %q lacks resource_group", e.Label)
+			}
+		}
+		if e.From == vnet.ID && e.To == nsg.ID || e.From == nsg.ID && e.To == vnet.ID {
+			t.Errorf("edge between a container and its own inner call: %+v", e)
+		}
+	}
+	if !found {
+		t.Errorf("no bootstrap → vnet.nsg edge: %+v", g.Edges)
+	}
+}
+
+// An arrow whose far end isn't drawn is dropped, never lifted onto the
+// root module's box (which does not contain the top-level calls); and an
+// arrow with no input name renders as valid diagram code.
+func TestBuild_EdgesNeverLiftToRoot(t *testing.T) {
+	for _, name := range scenarioNames {
+		for _, v := range []View{ViewOverview, ViewInContext, ViewChangesOnly} {
+			g := Build(scenarioReport(t, name), scenarioOptions(t, v))
+			root := groupID("")
+			for _, e := range g.Edges {
+				if e.From == root || e.To == root {
+					t.Errorf("%s/%s: edge touches the root module: %+v", name, v, e)
+				}
+			}
+		}
+	}
+	g := Graph{Groups: []Group{{ID: "a", Collapsed: true}, {ID: "b", Collapsed: true}}, Edges: []Edge{{From: "a", To: "b"}}}
+	if mm := Mermaid(g, "LR"); !strings.Contains(mm, "  a -.-> b\n") || strings.Contains(mm, "||") {
+		t.Errorf("unlabelled Mermaid edge:\n%s", mm)
+	}
+	if er := Eraser(g, "LR"); !strings.Contains(er, "a --> b\n") || strings.Contains(er, "b: ") {
+		t.Errorf("unlabelled Eraser edge:\n%s", er)
 	}
 }
 

@@ -69,7 +69,8 @@ func Mermaid(g Graph, direction string) string {
 	fmt.Fprintf(&b, "flowchart %s\n", mermaidDirection(direction))
 	var classes []string // "id kind" pairs for groups drawn as subgraphs
 
-	writeGroup := func(grp Group, indent string) {
+	var writeGroup func(grp Group, indent string)
+	writeGroup = func(grp Group, indent string) {
 		if grp.Collapsed {
 			cls := string(grp.Kind)
 			if grp.Stub {
@@ -81,6 +82,9 @@ func Mermaid(g Graph, direction string) string {
 		fmt.Fprintf(&b, "%ssubgraph %s[\"%s\"]\n", indent, grp.ID, mermaidEscape(grp.Title()))
 		for _, n := range grp.Nodes {
 			fmt.Fprintf(&b, "%s  %s[\"%s\"]:::%s\n", indent, n.ID, mermaidEscape(n.Title()), n.Kind)
+		}
+		for _, inner := range grp.Groups {
+			writeGroup(inner, indent+"  ")
 		}
 		fmt.Fprintf(&b, "%send\n", indent)
 		classes = append(classes, grp.ID+" "+string(grp.Kind))
@@ -104,6 +108,10 @@ func Mermaid(g Graph, direction string) string {
 		classes = append(classes, "leaving_terraform "+string(KindForget))
 	}
 	for _, e := range g.Edges {
+		if e.Label == "" { // `-.->||` is a Mermaid parse error
+			fmt.Fprintf(&b, "  %s -.-> %s\n", e.From, e.To)
+			continue
+		}
 		fmt.Fprintf(&b, "  %s -.->|%s| %s\n", e.From, mermaidEscape(e.Label), e.To)
 	}
 	for _, c := range classes {
@@ -154,7 +162,7 @@ func eraserProps(label string, k Kind, icon string) string {
 	return "[" + strings.Join(props, ", ") + "]"
 }
 
-// wrapperID names the Eraser container around a changed resource node.
+// wrapperID names the Eraser container around a resource node.
 func wrapperID(nodeID string) string { return "w_" + nodeID }
 
 // Eraser renders a cloud-architecture diagram. Node names are the stable
@@ -163,21 +171,19 @@ func Eraser(g Graph, direction string) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "// tfreport plan diagram (%s)\ndirection %s\n", g.View, eraserDirection(direction))
 
-	writeGroup := func(grp Group, indent string) {
+	var writeGroup func(grp Group, indent string)
+	writeGroup = func(grp Group, indent string) {
 		if grp.Collapsed {
 			fmt.Fprintf(&b, "%s%s %s\n", indent, grp.ID, eraserProps(grp.Title(), grp.Kind, grp.Icon))
 			return
 		}
 		fmt.Fprintf(&b, "%s%s %s {\n", indent, grp.ID, eraserProps(grp.Title(), grp.Kind, grp.Icon))
 		for _, n := range grp.Nodes {
-			if n.Kind == KindUnchanged {
-				fmt.Fprintf(&b, "%s  %s %s\n", indent, n.ID, eraserProps(n.Title(), n.Kind, n.Icon))
-				continue
-			}
-			// An icon node has no filled backdrop in Eraser, so its colour
-			// barely shows. A changed resource sits in its own coloured
-			// container carrying the title; the icon inside is captioned
-			// with its type.
+			// An icon node has no filled backdrop in Eraser, so on its own
+			// it would take on its container's colour. Every resource sits
+			// in its own container in its own colour — changed ones
+			// coloured, unchanged ones the pale unchanged grey — carrying
+			// the title; the icon inside is captioned with its type.
 			fmt.Fprintf(&b, "%s  %s %s {\n", indent, wrapperID(n.ID), eraserProps(n.Title(), n.Kind, ""))
 			caption := n.Type
 			if caption == "" {
@@ -185,6 +191,9 @@ func Eraser(g Graph, direction string) string {
 			}
 			fmt.Fprintf(&b, "%s    %s %s\n", indent, n.ID, eraserProps(caption, n.Kind, n.Icon))
 			fmt.Fprintf(&b, "%s  }\n", indent)
+		}
+		for _, inner := range grp.Groups {
+			writeGroup(inner, indent+"  ")
 		}
 		fmt.Fprintf(&b, "%s}\n", indent)
 	}
@@ -205,6 +214,10 @@ func Eraser(g Graph, direction string) string {
 		b.WriteString("}\n")
 	}
 	for _, e := range g.Edges {
+		if e.Label == "" {
+			fmt.Fprintf(&b, "%s --> %s\n", e.From, e.To)
+			continue
+		}
 		fmt.Fprintf(&b, "%s --> %s: %s\n", e.From, e.To, eraserText(e.Label))
 	}
 	return b.String()

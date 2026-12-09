@@ -120,17 +120,20 @@ type Node struct {
 // Title is the text a renderer draws: the marker, then the label.
 func (n Node) Title() string { return withMarker(n.Marker, n.Label) }
 
-// Group is one top-level module call (or the root module).
+// Group is one module call (or the root module): a top-level call in
+// Graph.Groups, or an inner call nested in its parent's Groups.
 type Group struct {
 	ID        string
+	Path      string // generic module path, e.g. "module.vnet.module.nsg"; "" = root
 	Label     string
 	Marker    string // worst change's emoji ("" = unchanged or stub)
 	Kind      Kind
 	Icon      string
-	Nodes     []Node
-	Collapsed bool // drawn as a single node
-	Stub      bool // unchanged neighbour shown for context
-	Leaving   bool // no configuration: deleted or forgotten module
+	Nodes     []Node  // resources declared directly in this call
+	Groups    []Group // inner module calls
+	Collapsed bool    // drawn as a single node
+	Stub      bool    // unchanged neighbour shown for context
+	Leaving   bool    // no configuration: deleted or forgotten module
 }
 
 // Title is the text a renderer draws: the marker, then the label.
@@ -186,8 +189,9 @@ func Build(r *core.Report, o Options) Graph {
 		g.Notes = append(g.Notes, "module links and unchanged modules are not available for this report (exported before tfreport v0.6) — showing changes only")
 	}
 
-	// Changed resources per top-level call.
+	// Changed resources per top-level call, and per generic module path.
 	changed := map[string][]core.ResourceChange{}
+	b := &builder{r: r, o: o, topo: topo, byPath: map[string][]core.ResourceChange{}, subtree: map[string]bool{}, kinds: map[Kind]bool{}, visible: map[string]string{}}
 	for _, mg := range r.ModuleGroups {
 		for _, rc := range mg.Changes {
 			if !rc.IsReportable() || rc.Action == core.ActionRead {
@@ -195,6 +199,11 @@ func Build(r *core.Report, o Options) Graph {
 			}
 			top := topName(rc.ModulePath)
 			changed[top] = append(changed[top], rc)
+			path := core.GenericModulePath(rc.ModulePath)
+			b.byPath[path] = append(b.byPath[path], rc)
+			for p := path; p != ""; p = parentPath(p) {
+				b.subtree[p] = true
+			}
 		}
 	}
 
@@ -225,62 +234,31 @@ func Build(r *core.Report, o Options) Graph {
 		return tops[i] < tops[j]
 	})
 
-	// Lifted top-level edges (needed before deciding neighbour stubs).
-	type edgeAcc struct {
-		via       map[string]bool
-		reference bool
-		other     map[string]bool
-	}
-	edgeMap := map[[2]string]*edgeAcc{}
+	// Top-level neighbours of changes (for changes_only stubs).
+	linkedToChange := map[string]bool{}
 	if topo != nil {
 		for _, l := range topo.Links {
 			from, to := topName(l.From), topName(l.To)
 			if from == to {
 				continue
 			}
-			k := [2]string{from, to}
-			acc := edgeMap[k]
-			if acc == nil {
-				acc = &edgeAcc{via: map[string]bool{}, other: map[string]bool{}}
-				edgeMap[k] = acc
+			if len(changed[from]) > 0 {
+				linkedToChange[to] = true
 			}
-			switch l.Kind {
-			case core.LinkReference, core.LinkIteration:
-				acc.reference = true
-				// Via names are inputs of l.To. Only a link into the
-				// top-level call itself names an input the reader can see
-				// on that call; a link into a nested call (vnet.nsg) still
-				// joins the groups but its input names would mislabel the
-				// edge.
-				if l.To == modulePathOf(to) {
-					for _, v := range l.Via {
-						acc.via[v] = true
-					}
-				}
-			default:
-				acc.other[l.Kind] = true
+			if len(changed[to]) > 0 {
+				linkedToChange[from] = true
 			}
-		}
-	}
-	linkedToChange := map[string]bool{}
-	for k := range edgeMap {
-		if len(changed[k[0]]) > 0 {
-			linkedToChange[k[1]] = true
-		}
-		if len(changed[k[1]]) > 0 {
-			linkedToChange[k[0]] = true
 		}
 	}
 
-	kinds := map[Kind]bool{}
-	visible := map[string]string{} // top → group ID
 	var leaving []Group
 	for _, top := range tops {
 		rcs := changed[top]
 		isLeaving := topo != nil && !configured[top]
 		hasChanges := len(rcs) > 0
+		path := modulePathOf(top)
 
-		grp := Group{ID: groupID(top), Leaving: isLeaving, Kind: KindUnchanged, Icon: moduleIcon(r, top, o)}
+		grp := Group{ID: groupID(top), Path: path, Leaving: isLeaving, Kind: KindUnchanged, Icon: moduleIcon(r, top, o)}
 		switch o.View {
 		case ViewOverview:
 			grp.Collapsed = true
@@ -295,32 +273,15 @@ func Build(r *core.Report, o Options) Graph {
 			}
 		}
 
-		hidden := 0
-		if hasChanges {
-			var nodes []Node
-			nodes, hidden = buildNodes(top, rcs, o)
-			for _, n := range nodes {
-				if kindRank(n.Kind) > kindRank(grp.Kind) {
-					grp.Kind = n.Kind
-				}
-			}
-			if !grp.Collapsed {
-				grp.Nodes = nodes
-			}
-		}
-		if o.View == ViewInContext && !grp.Collapsed && topo != nil {
-			grp.Nodes = append(grp.Nodes, unchangedNodes(top, topo, o)...)
+		hidden := b.fill(&grp, top)
+		if grp.Collapsed {
+			grp.Nodes, grp.Groups = nil, nil
 		}
 		grp.Label = groupLabel(top, rcs, topo, isLeaving, hidden)
 		if !grp.Stub {
 			grp.Marker = marker(grp.Kind, nil)
 		}
-
-		kinds[grp.Kind] = true
-		for _, n := range grp.Nodes {
-			kinds[n.Kind] = true
-		}
-		visible[top] = grp.ID
+		b.note(grp)
 		if isLeaving {
 			leaving = append(leaving, grp)
 		} else {
@@ -328,9 +289,131 @@ func Build(r *core.Report, o Options) Graph {
 		}
 	}
 	g.Groups = append(g.Groups, leaving...)
+	g.Edges = b.edges()
 
-	keys := make([][2]string, 0, len(edgeMap))
-	for k := range edgeMap {
+	for _, k := range kindOrder {
+		if b.kinds[k] {
+			g.Kinds = append(g.Kinds, k)
+		}
+	}
+	return g
+}
+
+// builder carries Build's shared state while it walks the module tree.
+type builder struct {
+	r       *core.Report
+	o       Options
+	topo    *core.Topology
+	byPath  map[string][]core.ResourceChange // changed resources declared directly in a call
+	subtree map[string]bool                  // calls with a change at or below them
+	kinds   map[Kind]bool
+	visible map[string]string // generic path → drawn group ID
+}
+
+// fill gives grp (at grp.Path, under top-level call top) its own changed
+// resources, its unchanged counts (in_context) and its inner calls, and
+// sets its Kind to the worst change in the subtree. Returns imports hidden
+// by the `hidden` imports policy.
+func (b *builder) fill(grp *Group, top string) int {
+	nodes, hidden := buildNodes(top, b.byPath[grp.Path], b.o)
+	if b.o.View == ViewInContext && b.topo != nil && !grp.Collapsed {
+		nodes = append(nodes, unchangedNodes(top, grp.Path, b.topo, b.o)...)
+	}
+	grp.Nodes = nodes
+	for _, n := range nodes {
+		grp.Kind = worse(grp.Kind, n.Kind)
+	}
+	if grp.Path == "" { // the root's inner calls are the top-level groups
+		return hidden
+	}
+	for _, child := range b.children(grp.Path) {
+		cg := Group{ID: groupPathID(child), Path: child, Kind: KindUnchanged, Icon: b.innerIcon(child)}
+		cg.Collapsed = grp.Collapsed || !b.subtree[child]
+		hidden += b.fill(&cg, top)
+		if cg.Collapsed {
+			cg.Nodes, cg.Groups = nil, nil
+		}
+		cg.Label = innerLabel(child, b.topo)
+		cg.Marker = marker(cg.Kind, nil)
+		grp.Kind = worse(grp.Kind, cg.Kind)
+		grp.Groups = append(grp.Groups, cg)
+	}
+	return hidden
+}
+
+// children lists the inner calls of path to draw: those with changes, plus
+// (in_context) every configured inner call that owns resources.
+func (b *builder) children(path string) []string {
+	set := map[string]bool{}
+	add := func(p string) {
+		for p != "" && parentPath(p) != path {
+			p = parentPath(p)
+		}
+		if p != "" && strings.HasPrefix(p, path+".") {
+			set[p] = true
+		}
+	}
+	for p := range b.subtree {
+		add(p)
+	}
+	if b.o.View == ViewInContext && b.topo != nil {
+		for _, c := range b.topo.Calls {
+			add(c.Path)
+		}
+	}
+	return sortedSet(set)
+}
+
+// note records a drawn group (and its drawn inner groups) for edges and
+// the legend.
+func (b *builder) note(grp Group) {
+	b.visible[grp.Path] = grp.ID
+	b.kinds[grp.Kind] = true
+	for _, n := range grp.Nodes {
+		b.kinds[n.Kind] = true
+	}
+	for _, cg := range grp.Groups {
+		b.note(cg)
+	}
+}
+
+// edges draws each topology link between the deepest drawn containers of
+// its two ends. An inner call that is drawn gets its own arrow (vnet.nsg ←
+// bootstrap: resource_group); one that isn't is lifted to its nearest
+// drawn ancestor. Input names label an arrow only when it lands on the
+// call that declares them.
+func (b *builder) edges() []Edge {
+	if b.topo == nil {
+		return nil
+	}
+	type acc struct {
+		via       map[string]bool
+		reference bool
+	}
+	accs := map[[2]string]*acc{}
+	for _, l := range b.topo.Links {
+		from, okF := b.drawnAncestor(l.From)
+		to, okT := b.drawnAncestor(l.To)
+		if !okF || !okT || from == to || strings.HasPrefix(from, to+".") || strings.HasPrefix(to, from+".") {
+			continue // missing, or inside one container
+		}
+		k := [2]string{from, to}
+		a := accs[k]
+		if a == nil {
+			a = &acc{via: map[string]bool{}}
+			accs[k] = a
+		}
+		if l.Kind == core.LinkReference || l.Kind == core.LinkIteration {
+			a.reference = true
+			if l.To == to {
+				for _, v := range l.Via {
+					a.via[v] = true
+				}
+			}
+		}
+	}
+	keys := make([][2]string, 0, len(accs))
+	for k := range accs {
 		keys = append(keys, k)
 	}
 	sort.Slice(keys, func(i, j int) bool {
@@ -339,29 +422,66 @@ func Build(r *core.Report, o Options) Graph {
 		}
 		return keys[i][1] < keys[j][1]
 	})
+	var out []Edge
 	for _, k := range keys {
-		fromID, okF := visible[k[0]]
-		toID, okT := visible[k[1]]
-		if !okF || !okT {
-			continue
-		}
-		acc := edgeMap[k]
-		e := Edge{From: fromID, To: toID}
-		if acc.reference {
-			e.Label = strings.Join(sortedSet(acc.via), ", ")
+		a := accs[k]
+		e := Edge{From: b.visible[k[0]], To: b.visible[k[1]]}
+		if a.reference {
+			e.Label = strings.Join(sortedSet(a.via), ", ")
 		} else {
 			e.DependsOn = true
 			e.Label = "depends on"
 		}
-		g.Edges = append(g.Edges, e)
+		out = append(out, e)
 	}
+	return out
+}
 
-	for _, k := range kindOrder {
-		if kinds[k] {
-			g.Kinds = append(g.Kinds, k)
+// drawnAncestor: path itself or its nearest drawn ancestor call. Never
+// climbs past a top-level call — the root module's box is not a container
+// of the top-level calls.
+func (b *builder) drawnAncestor(path string) (string, bool) {
+	for p := path; ; p = parentPath(p) {
+		if _, ok := b.visible[p]; ok {
+			return p, true
+		}
+		if parentPath(p) == "" {
+			return "", false
 		}
 	}
-	return g
+}
+
+func (b *builder) innerIcon(path string) string {
+	if c, ok := b.topo.Call(path); ok && len(b.o.ModuleIcons) > 0 {
+		if ic := b.o.ModuleIcons[core.ExtractModuleType(c.Source)]; ic != "" {
+			return ic
+		}
+	}
+	return DefaultModuleIcon
+}
+
+// innerLabel: the call's own name, with its instance count.
+func innerLabel(path string, topo *core.Topology) string {
+	label := path[strings.LastIndex(path, "module.")+len("module."):]
+	if c, ok := topo.Call(path); ok && len(c.Instances) > 1 {
+		label += fmt.Sprintf(" · %d instances", len(c.Instances))
+	}
+	return label
+}
+
+// parentPath: "module.a.module.b" → "module.a"; "module.a" → "".
+func parentPath(path string) string {
+	if i := strings.LastIndex(path, ".module."); i >= 0 {
+		return path[:i]
+	}
+	return ""
+}
+
+func worse(a, b Kind) Kind {
+	if kindRank(b) > kindRank(a) {
+		return b
+	}
+	return a
 }
 
 // resourceKind maps a resource to its drawn kind and its state-op badges.
@@ -455,20 +575,15 @@ func buildNodes(top string, rcs []core.ResourceChange, o Options) (nodes []Node,
 	return nodes, hiddenImports
 }
 
-// unchangedNodes draws a call's plain no-ops (including nested calls) as
-// grey "N <type>" counts.
-func unchangedNodes(top string, topo *core.Topology, o Options) []Node {
-	counts := map[string]int{}
-	for _, c := range topo.Calls {
-		if topName(c.Path) != top {
-			continue
-		}
-		for k, n := range c.Unchanged {
-			counts[k] += n
-		}
+// unchangedNodes draws the plain no-ops declared directly in the call at
+// path as grey "N <type>" counts (inner calls draw their own).
+func unchangedNodes(top, path string, topo *core.Topology, o Options) []Node {
+	c, ok := topo.Call(path)
+	if !ok {
+		return nil
 	}
-	keys := make([]string, 0, len(counts))
-	for k := range counts {
+	keys := make([]string, 0, len(c.Unchanged))
+	for k := range c.Unchanged {
 		keys = append(keys, k)
 	}
 	sort.Strings(keys)
@@ -479,12 +594,13 @@ func unchangedNodes(top string, topo *core.Topology, o Options) []Node {
 			mode, typ = "data", strings.TrimPrefix(k, "data.")
 		}
 		name := typeDisplay(mode, typ, o.DisplayNames)
-		if counts[k] != 1 {
+		if c.Unchanged[k] != 1 {
 			name = plural(name)
 		}
 		nodes = append(nodes, Node{
-			ID:    nodeID(top, "unchanged", k),
-			Label: fmt.Sprintf("%d %s unchanged", counts[k], name),
+			ID:    nodeID(top, "unchanged", path, k),
+			Label: fmt.Sprintf("%d %s", c.Unchanged[k], name),
+			Type:  name,
 			Kind:  KindUnchanged,
 			Icon:  o.ResourceIcons[typ],
 		})
@@ -559,23 +675,15 @@ func humanKey(raw string) string {
 	return "#" + raw
 }
 
-// resourceLabel: "<instance> · <nested module> · <type> <name> <index>".
+// resourceLabel: "<instance keys> · <type> <name> <index>".
 func resourceLabel(rc core.ResourceChange, displayNames map[string]string) string {
 	var parts []string
 	m := core.ParseModuleAddress(rc.ModulePath)
-	for i, seg := range m.Segments {
-		var p string
-		if i > 0 {
-			p = seg.Name
-		}
+	// Module names are the containers' titles; only instance keys
+	// (for_each / count) tell instances of one call apart.
+	for _, seg := range m.Segments {
 		if k := humanKey(seg.Instance); k != "" {
-			if p != "" {
-				p += " "
-			}
-			p += k
-		}
-		if p != "" {
-			parts = append(parts, p)
+			parts = append(parts, k)
 		}
 	}
 	name := core.ResourceDisplayLabel(rc)
@@ -660,6 +768,9 @@ func stableID(prefix string, parts ...string) string {
 }
 
 func groupID(top string) string { return stableID("m", "module", top) }
+
+// groupPathID identifies an inner call by its full generic path.
+func groupPathID(path string) string { return stableID("m", "call", path) }
 func nodeID(top string, parts ...string) string {
 	return stableID("n", append([]string{top}, parts...)...)
 }

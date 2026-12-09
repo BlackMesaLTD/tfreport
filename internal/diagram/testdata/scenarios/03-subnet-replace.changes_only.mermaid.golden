@@ -11,20 +11,25 @@ flowchart LR
     n_vm_managed_module_vm_app_3b001c["🔁 app-01 · virtual machine data disk attachment virtual_machine_data_disk_attachment #35;0"]:::replace
   end
   subgraph m_module_vnet_824ad2["🔁 vnet"]
-    n_vnet_managed_module_vnet_cb9c54["🔁 nsg app · NSG network_security_group"]:::replace
-    n_vnet_replace_managed_azu_492534["🔁 4 NSG rules"]:::replace
     n_vnet_managed_module_vnet_7cfa16["🔁 subnet subnet app"]:::replace
     n_vnet_managed_module_vnet_edbc44["🔁 subnet network security group association subnet_network_security_group_association app"]:::replace
     n_vnet_managed_module_vnet_ab570c["🔁 subnet route table association subnet_route_table_association app"]:::replace
+    subgraph m_call_module_vnet_module_11e9be["🔁 nsg · 3 instances"]
+      n_vnet_managed_module_vnet_cb9c54["🔁 app · NSG network_security_group"]:::replace
+      n_vnet_replace_managed_azu_492534["🔁 4 NSG rules"]:::replace
+    end
   end
   m_module_bootstrap_e810f1 -.->|resource_group| m_module_rt_custom_b70113
   m_module_bootstrap_e810f1 -.->|resource_group| m_module_vm_0dd19e
   m_module_bootstrap_e810f1 -.->|bootstrap, subnets| m_module_vnet_824ad2
+  m_module_bootstrap_e810f1 -.->|for_each, resource_group, sibling_prefixes| m_call_module_vnet_module_11e9be
   m_module_rt_custom_b70113 -.->|subnets| m_module_vnet_824ad2
+  m_module_rt_custom_b70113 -.->|for_each, sibling_prefixes| m_call_module_vnet_module_11e9be
   m_module_vnet_824ad2 -.->|vnet_id| m_module_monitor_ed04b5
   m_module_vnet_824ad2 -.->|spoke| m_module_peering_78f9e3
   m_module_vnet_824ad2 -.->|subnet_id| m_module_vm_0dd19e
   class m_module_vm_0dd19e replace
+  class m_call_module_vnet_module_11e9be replace
   class m_module_vnet_824ad2 replace
   classDef replace fill:#fbd5d5,stroke:#c62828,color:#000,stroke-dasharray:5 3
   classDef delete fill:#fbd5d5,stroke:#c62828,color:#000
