@@ -109,22 +109,47 @@ func (k Kind) Emoji() string {
 
 // Node is one resource, or an aggregate of same-type resources.
 type Node struct {
-	ID    string
-	Label string
-	Kind  Kind
-	Icon  string // Eraser icon name ("" = none)
+	ID     string
+	Label  string
+	Marker string // change emoji + state-op badges, drawn before the label ("" = unchanged)
+	Kind   Kind
+	Icon   string // Eraser icon name ("" = none)
 }
+
+// Title is the text a renderer draws: the marker, then the label.
+func (n Node) Title() string { return withMarker(n.Marker, n.Label) }
 
 // Group is one top-level module call (or the root module).
 type Group struct {
 	ID        string
 	Label     string
+	Marker    string // worst change's emoji ("" = unchanged or stub)
 	Kind      Kind
 	Icon      string
 	Nodes     []Node
 	Collapsed bool // drawn as a single node
 	Stub      bool // unchanged neighbour shown for context
 	Leaving   bool // no configuration: deleted or forgotten module
+}
+
+// Title is the text a renderer draws: the marker, then the label.
+func (g Group) Title() string { return withMarker(g.Marker, g.Label) }
+
+// marker is the title prefix for a kind: its emoji, then any state-op
+// badges (an import on top of an update is "⚠️📥"). Unchanged draws none —
+// grey already says it, and a row of ⬜ would only add noise.
+func marker(k Kind, badges []string) string {
+	if k == KindUnchanged || k == "" {
+		return strings.Join(badges, "")
+	}
+	return k.Emoji() + strings.Join(badges, "")
+}
+
+func withMarker(marker, label string) string {
+	if marker == "" {
+		return label
+	}
+	return marker + " " + label
 }
 
 // Edge links two groups (by Group.ID).
@@ -219,15 +244,17 @@ func Build(r *core.Report, o Options) Graph {
 				edgeMap[k] = acc
 			}
 			switch l.Kind {
-			case core.LinkReference:
+			case core.LinkReference, core.LinkIteration:
 				acc.reference = true
-				for _, v := range l.Via {
-					acc.via[v] = true
-				}
-			case core.LinkIteration:
-				acc.reference = true
-				for _, v := range l.Via {
-					acc.via[v] = true
+				// Via names are inputs of l.To. Only a link into the
+				// top-level call itself names an input the reader can see
+				// on that call; a link into a nested call (vnet.nsg) still
+				// joins the groups but its input names would mislabel the
+				// edge.
+				if l.To == modulePathOf(to) {
+					for _, v := range l.Via {
+						acc.via[v] = true
+					}
 				}
 			default:
 				acc.other[l.Kind] = true
@@ -284,6 +311,9 @@ func Build(r *core.Report, o Options) Graph {
 			grp.Nodes = append(grp.Nodes, unchangedNodes(top, topo, o)...)
 		}
 		grp.Label = groupLabel(top, rcs, topo, isLeaving, hidden)
+		if !grp.Stub {
+			grp.Marker = marker(grp.Kind, nil)
+		}
 
 		kinds[grp.Kind] = true
 		for _, n := range grp.Nodes {
@@ -404,18 +434,18 @@ func buildNodes(top string, rcs []core.ResourceChange, o Options) (nodes []Node,
 			if k.kind == KindImport {
 				label += " imported"
 			}
-			label += badgeSuffix(sortedSet(b.badges))
-			nodes = append(nodes, Node{ID: nodeID(top, string(k.kind), k.mode, k.typ), Label: label, Kind: k.kind, Icon: icon})
+			nodes = append(nodes, Node{ID: nodeID(top, string(k.kind), k.mode, k.typ), Label: label, Marker: marker(k.kind, sortedSet(b.badges)), Kind: k.kind, Icon: icon})
 			continue
 		}
 		sort.Slice(b.rcs, func(i, j int) bool { return b.rcs[i].Address < b.rcs[j].Address })
 		for _, rc := range b.rcs {
 			_, badges := resourceKind(rc)
 			nodes = append(nodes, Node{
-				ID:    nodeID(top, rc.Mode, rc.Address, rc.DeposedKey),
-				Label: resourceLabel(rc, o.DisplayNames) + badgeSuffix(badges),
-				Kind:  k.kind,
-				Icon:  icon,
+				ID:     nodeID(top, rc.Mode, rc.Address, rc.DeposedKey),
+				Label:  resourceLabel(rc, o.DisplayNames),
+				Marker: marker(k.kind, badges),
+				Kind:   k.kind,
+				Icon:   icon,
 			})
 		}
 	}
@@ -584,13 +614,6 @@ func plural(s string) string {
 		return s[:len(s)-1] + "ies"
 	}
 	return s + "s"
-}
-
-func badgeSuffix(badges []string) string {
-	if len(badges) == 0 {
-		return ""
-	}
-	return " " + strings.Join(badges, "")
 }
 
 // --- identity -----------------------------------------------------------

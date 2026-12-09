@@ -1,0 +1,127 @@
+
+Terraform used the selected providers to generate the following execution
+plan. Resource actions are indicated with the following symbols:
+  ~ update in-place
+  - destroy
+
+Terraform will perform the following actions:
+
+  # azurerm_network_ddos_protection_plan.network_ddos_protection_plan will be imported
+    resource "azurerm_network_ddos_protection_plan" "network_ddos_protection_plan" {
+        id = "ddos-plan-1"
+    }
+
+ # module.flow_logs.azurerm_network_watcher_flow_log.network_watcher_flow_log["app"] will no longer be managed by Terraform, but will not be destroyed
+ # (destroy = false is set in the configuration)
+ . resource "azurerm_network_watcher_flow_log" "network_watcher_flow_log" {
+        id     = "id-0048"
+        # (2 unchanged attributes hidden)
+    }
+
+ # module.flow_logs.azurerm_network_watcher_flow_log.network_watcher_flow_log["data"] will no longer be managed by Terraform, but will not be destroyed
+ # (destroy = false is set in the configuration)
+ . resource "azurerm_network_watcher_flow_log" "network_watcher_flow_log" {
+        id     = "id-0049"
+        # (2 unchanged attributes hidden)
+    }
+
+ # module.flow_logs.azurerm_network_watcher_flow_log.network_watcher_flow_log["web"] will no longer be managed by Terraform, but will not be destroyed
+ # (destroy = false is set in the configuration)
+ . resource "azurerm_network_watcher_flow_log" "network_watcher_flow_log" {
+        id     = "id-0050"
+        # (2 unchanged attributes hidden)
+    }
+
+  # module.peering["hub-b"].azurerm_virtual_network_peering.hub_to_spoke will be updated in-place
+  # (imported from "peering-hub-b-to-spoke")
+  ~ resource "azurerm_virtual_network_peering" "hub_to_spoke" {
+        id     = "peering-hub-b-to-spoke"
+      + input  = {
+          + allow_gateway_transit = true
+          + from                  = "hub-b"
+          + to                    = "id-0010"
+        }
+      + output = (known after apply)
+    }
+
+  # module.peering["hub-b"].azurerm_virtual_network_peering.spoke_to_hub will be updated in-place
+  # (imported from "peering-spoke-to-hub-b")
+  ~ resource "azurerm_virtual_network_peering" "spoke_to_hub" {
+        id     = "peering-spoke-to-hub-b"
+      + input  = {
+          + from                = "id-0010"
+          + to                  = "hub-b"
+          + use_remote_gateways = true
+        }
+      + output = (known after apply)
+    }
+
+  # module.vm["app-01"].azurerm_linux_virtual_machine.linux_virtual_machine has moved to module.vm["vm-app-01"].azurerm_linux_virtual_machine.linux_virtual_machine
+    resource "azurerm_linux_virtual_machine" "linux_virtual_machine" {
+        id               = "id-0015"
+        # (3 unchanged attributes hidden)
+    }
+
+  # module.vm["app-01"].azurerm_managed_disk.managed_disk[0] has moved to module.vm["vm-app-01"].azurerm_managed_disk.managed_disk[0]
+    resource "azurerm_managed_disk" "managed_disk" {
+        id     = "id-0017"
+        # (2 unchanged attributes hidden)
+    }
+
+  # module.vm["app-01"].azurerm_network_interface.network_interface has moved to module.vm["vm-app-01"].azurerm_network_interface.network_interface
+    resource "azurerm_network_interface" "network_interface" {
+        id               = "id-0016"
+        # (3 unchanged attributes hidden)
+    }
+
+  # module.vm["app-01"].azurerm_virtual_machine_data_disk_attachment.virtual_machine_data_disk_attachment[0] has moved to module.vm["vm-app-01"].azurerm_virtual_machine_data_disk_attachment.virtual_machine_data_disk_attachment[0]
+    resource "azurerm_virtual_machine_data_disk_attachment" "virtual_machine_data_disk_attachment" {
+        id               = "id-0019"
+        # (1 unchanged attribute hidden)
+    }
+
+  # module.vm["app-02"].azurerm_linux_virtual_machine.linux_virtual_machine has moved to module.vm["vm-app-02"].azurerm_linux_virtual_machine.linux_virtual_machine
+    resource "azurerm_linux_virtual_machine" "linux_virtual_machine" {
+        id               = "id-0020"
+        # (3 unchanged attributes hidden)
+    }
+
+  # module.vm["app-02"].azurerm_network_interface.network_interface has moved to module.vm["vm-app-02"].azurerm_network_interface.network_interface
+    resource "azurerm_network_interface" "network_interface" {
+        id               = "id-0021"
+        # (3 unchanged attributes hidden)
+    }
+
+  # module.vm["web-01"].azurerm_linux_virtual_machine.linux_virtual_machine has moved to module.vm["vm-web-01"].azurerm_linux_virtual_machine.linux_virtual_machine
+    resource "azurerm_linux_virtual_machine" "linux_virtual_machine" {
+        id               = "id-0022"
+        # (3 unchanged attributes hidden)
+    }
+
+  # module.vm["web-01"].azurerm_network_interface.network_interface has moved to module.vm["vm-web-01"].azurerm_network_interface.network_interface
+    resource "azurerm_network_interface" "network_interface" {
+        id               = "id-0023"
+        # (3 unchanged attributes hidden)
+    }
+
+  # module.bootstrap.module.storage_policy[0].azurerm_subnet_service_endpoint_storage_policy.subnet_service_endpoint_storage_policy will be destroyed
+  # (because module.bootstrap.module.storage_policy[0] is not in configuration)
+  - resource "azurerm_subnet_service_endpoint_storage_policy" "subnet_service_endpoint_storage_policy" {
+      - id     = "id-0051" -> null
+      - input  = {
+          - resource_group = "rg-spoke1-main"
+          - scope          = "own-subscription"
+        } -> null
+      - output = {
+          - resource_group = "rg-spoke1-main"
+          - scope          = "own-subscription"
+        } -> null
+    }
+
+  # module.vm["web-01"].module.public_ip[0].azurerm_public_ip.public_ip has moved to module.vm["vm-web-01"].module.public_ip[0].azurerm_public_ip.public_ip
+    resource "azurerm_public_ip" "public_ip" {
+        id     = "id-0024"
+        # (2 unchanged attributes hidden)
+    }
+
+Plan: 3 to import, 0 to add, 2 to change, 1 to destroy.

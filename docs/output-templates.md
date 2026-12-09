@@ -712,9 +712,12 @@ flowchart LR
 | `auto` | bool | `false` | Render only when `output.diagram.enabled` (used by the default templates) |
 | `max_chars` / `max_edges` | int | `45000` / `450` | Per-diagram caps (Mermaid's limits: 50,000 / 500) |
 
-**Reading the diagram.** Fill colour is the infrastructure change; a
-Terraform-only change on top of it is a badge (`⚠️ … 📥` = updated and
-imported). A module takes the colour of its worst change. `for_each` keys
+**Reading the diagram.** Fill colour is the infrastructure change, and
+every changed node and module leads its title with that change's emoji; a
+Terraform-only change on top of it follows as a badge (`⚠️📥 key vault` =
+updated and imported). A module takes the colour and emoji of its worst
+change; unchanged ones carry no emoji. Mermaid and Eraser use the same hex
+colours. `for_each` keys
 read `app`, `count` indexes `#2`. A whole module renamed by `moved {}` reads
 `spoke — renamed from spoke_old`. Modules leaving Terraform (deleted, or
 `removed {}`) have no configuration and sit in a **Leaving Terraform** group.

@@ -1,0 +1,62 @@
+flowchart LR
+  subgraph m_module_972265["📥 root module"]
+    n_managed_azurerm_network_5a9791["📥 network ddos protection plan network_ddos_protection_plan"]:::import
+  end
+  subgraph m_module_bootstrap_e810f1["❗ bootstrap"]
+    n_bootstrap_managed_module_e1975f["❗ storage_policy #35;0 · subnet service endpoint storage policy subnet_service_endpoint_storage_policy"]:::delete
+    n_bootstrap_unchanged_azur_f9f0e6["2 management locks unchanged"]:::unchanged
+    n_bootstrap_unchanged_azur_4d52a9["2 resource groups unchanged"]:::unchanged
+    n_bootstrap_unchanged_azur_06efb3["1 role assignment unchanged"]:::unchanged
+    n_bootstrap_unchanged_azur_1d8870["1 route unchanged"]:::unchanged
+    n_bootstrap_unchanged_azur_813135["1 route table unchanged"]:::unchanged
+  end
+  m_module_monitor_ed04b5["monitor"]:::unchanged
+  subgraph m_module_peering_78f9e3["⚠️ peering · 2 instances"]
+    n_peering_managed_module_p_5fe634["⚠️📥 hub-b · VNet peering hub_to_spoke"]:::update
+    n_peering_managed_module_p_1055a2["⚠️📥 hub-b · VNet peering spoke_to_hub"]:::update
+    n_peering_unchanged_azurer_c3f422["2 VNet peerings unchanged"]:::unchanged
+  end
+  m_module_rt_custom_b70113["rt_custom"]:::unchanged
+  subgraph m_module_vm_0dd19e["↪️ vm · 3 instances"]
+    n_vm_managed_module_vm_vm_03aee0["↪️ vm-app-01 · Linux VM linux_virtual_machine"]:::move
+    n_vm_managed_module_vm_vm_604c0d["↪️ vm-app-02 · Linux VM linux_virtual_machine"]:::move
+    n_vm_managed_module_vm_vm_057ae7["↪️ vm-web-01 · Linux VM linux_virtual_machine"]:::move
+    n_vm_managed_module_vm_vm_c05aa4["↪️ vm-app-01 · managed disk managed_disk #35;0"]:::move
+    n_vm_managed_module_vm_vm_7a0fcc["↪️ vm-app-01 · NIC network_interface"]:::move
+    n_vm_managed_module_vm_vm_d727f9["↪️ vm-app-02 · NIC network_interface"]:::move
+    n_vm_managed_module_vm_vm_c56573["↪️ vm-web-01 · NIC network_interface"]:::move
+    n_vm_managed_module_vm_vm_b7f09c["↪️ vm-web-01 · public_ip #35;0 · public IP public_ip"]:::move
+    n_vm_managed_module_vm_vm_0d8a76["↪️ vm-app-01 · virtual machine data disk attachment virtual_machine_data_disk_attachment #35;0"]:::move
+  end
+  m_module_vnet_824ad2["vnet"]:::unchanged
+  subgraph leaving_terraform["📤 Leaving Terraform"]
+    subgraph m_module_flow_logs_88f83d["📤 flow_logs"]
+      n_flow_logs_managed_module_14d094["📤 network watcher flow log network_watcher_flow_log app"]:::forget
+      n_flow_logs_managed_module_2fd8e7["📤 network watcher flow log network_watcher_flow_log data"]:::forget
+      n_flow_logs_managed_module_16fffd["📤 network watcher flow log network_watcher_flow_log web"]:::forget
+    end
+  end
+  m_module_bootstrap_e810f1 -.->|resource_group| m_module_rt_custom_b70113
+  m_module_bootstrap_e810f1 -.->|resource_group| m_module_vm_0dd19e
+  m_module_bootstrap_e810f1 -.->|bootstrap, subnets| m_module_vnet_824ad2
+  m_module_rt_custom_b70113 -.->|subnets| m_module_vnet_824ad2
+  m_module_vnet_824ad2 -.->|vnet_id| m_module_monitor_ed04b5
+  m_module_vnet_824ad2 -.->|spoke| m_module_peering_78f9e3
+  m_module_vnet_824ad2 -.->|subnet_id| m_module_vm_0dd19e
+  class m_module_972265 import
+  class m_module_bootstrap_e810f1 delete
+  class m_module_peering_78f9e3 update
+  class m_module_vm_0dd19e move
+  class m_module_flow_logs_88f83d forget
+  class leaving_terraform forget
+  classDef replace fill:#fbd5d5,stroke:#c62828,color:#000,stroke-dasharray:5 3
+  classDef delete fill:#fbd5d5,stroke:#c62828,color:#000
+  classDef update fill:#fff3c4,stroke:#b58900,color:#000
+  classDef create fill:#d4f8d4,stroke:#2e7d32,color:#000
+  classDef forget fill:#ead7c3,stroke:#6d4c41,color:#000,stroke-dasharray:5 3
+  classDef import fill:#e3d7f7,stroke:#6a1b9a,color:#000
+  classDef move fill:#d6e8fb,stroke:#1565c0,color:#000
+  classDef unchanged fill:#f5f5f5,stroke:#bdbdbd,color:#000
+  classDef stub fill:#f5f5f5,stroke:#bdbdbd,color:#616161,stroke-dasharray:3 3
+
+<!-- legend: ❗ removed · ⚠️ changed in place · 📤 no longer managed — stays in the cloud · 📥 brought under Terraform · ↪️ renamed in Terraform only, no change in the cloud · ⬜ unchanged · arrows = Terraform inputs between modules, not network connections -->

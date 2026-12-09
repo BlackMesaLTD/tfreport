@@ -18,9 +18,9 @@ const (
 func StateOpStyle(op StateOp) ChangeStyle {
 	switch op {
 	case StateOpImport:
-		return ChangeStyle{Fill: "#e3d7f7", Stroke: "#6a1b9a", Eraser: "purple", Word: "brought under Terraform"}
+		return ChangeStyle{Fill: "#e3d7f7", Stroke: "#6a1b9a", Word: "brought under Terraform"}
 	case StateOpMove:
-		return ChangeStyle{Fill: "#d6e8fb", Stroke: "#1565c0", Eraser: "blue", Word: "renamed in Terraform only, no change in the cloud"}
+		return ChangeStyle{Fill: "#d6e8fb", Stroke: "#1565c0", Word: "renamed in Terraform only, no change in the cloud"}
 	case StateOpForget:
 		info, _ := LookupAction(ActionForget)
 		return info.Style

@@ -176,7 +176,7 @@ func TestParsePlan_ModeAndDeposed(t *testing.T) {
 
 func TestActionRegistry_Styles(t *testing.T) {
 	for _, info := range ActionRegistry() {
-		if info.Style.Fill == "" || info.Style.Stroke == "" || info.Style.Eraser == "" || info.Style.Word == "" {
+		if info.Style.Fill == "" || info.Style.Stroke == "" || info.Style.Word == "" {
 			t.Errorf("action %q has an incomplete diagram style: %+v", info.Action, info.Style)
 		}
 	}

@@ -4,6 +4,7 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -30,7 +31,7 @@ func golden(t *testing.T, name, got string) {
 	t.Helper()
 	path := filepath.Join("testdata", name+".golden")
 	if *update {
-		if err := os.MkdirAll("testdata", 0o755); err != nil {
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			t.Fatal(err)
 		}
 		if err := os.WriteFile(path, []byte(got), 0o644); err != nil {
@@ -143,14 +144,73 @@ func TestBuild_LabelsAndGroups(t *testing.T) {
 	root, _ := groupByLabel(g, "root module")
 	var badge bool
 	for _, n := range root.Nodes {
-		if n.Kind == KindUpdate && strings.HasSuffix(n.Label, "📥") {
+		if n.Kind == KindUpdate && n.Marker == "⚠️📥" && strings.HasPrefix(n.Title(), "⚠️📥 ") {
 			badge = true
 		}
 	}
 	if !badge {
-		t.Errorf("import+update should be an update node with a 📥 badge: %+v", root.Nodes)
+		t.Errorf("import+update should be an update node led by ⚠️📥: %+v", root.Nodes)
 	}
 }
+
+// Every changed node and group leads with its change emoji, so the kind
+// reads without colour; unchanged ones carry no marker.
+func TestBuild_TitleMarkers(t *testing.T) {
+	g := Build(fixtureReport(t), Options{View: ViewInContext, GroupSameTypeAbove: 3, Neighbors: true})
+	for _, grp := range g.Groups {
+		want := ""
+		if grp.Kind != KindUnchanged {
+			want = grp.Kind.Emoji()
+		}
+		if grp.Marker != want {
+			t.Errorf("group %q: marker %q, want %q", grp.Label, grp.Marker, want)
+		}
+		for _, n := range grp.Nodes {
+			if n.Kind == KindUnchanged {
+				if n.Marker != "" {
+					t.Errorf("unchanged node %q has marker %q", n.Label, n.Marker)
+				}
+				continue
+			}
+			if !strings.HasPrefix(n.Marker, n.Kind.Emoji()) || n.Title() != n.Marker+" "+n.Label {
+				t.Errorf("node %q (%s): title %q", n.Label, n.Kind, n.Title())
+			}
+		}
+	}
+	legacy, _ := groupByLabel(g, "legacy")
+	if legacy.Title() != "📤 legacy" {
+		t.Errorf("forgotten module title = %q", legacy.Title())
+	}
+}
+
+// Eraser colours are the shared hex strokes — named colours outside
+// Eraser's palette (brown) silently rendered as something else.
+func TestEraser_HexColours(t *testing.T) {
+	out := Eraser(Build(fixtureReport(t), Options{View: ViewInContext, GroupSameTypeAbove: 3, Neighbors: true}), "LR")
+	for _, k := range []Kind{KindForget, KindUpdate, KindReplace, KindCreate, KindMove, KindImport, KindUnchanged} {
+		if want := `color: "` + k.Style().Stroke + `"`; !strings.Contains(out, want) {
+			t.Errorf("Eraser output lacks %s for %s", want, k)
+		}
+	}
+	if eraserNamedColour.MatchString(out) {
+		t.Errorf("Eraser output still uses a named colour:\n%s", out)
+	}
+	if !strings.Contains(out, `leaving_terraform [label: "📤 Leaving Terraform", color: "#6d4c41"]`) {
+		t.Errorf("leaving container not brown:\n%s", out)
+	}
+}
+
+// The Mermaid "Leaving Terraform" container is brown too, not Mermaid's
+// default subgraph yellow.
+func TestMermaid_LeavingContainerClassed(t *testing.T) {
+	out := Mermaid(Build(fixtureReport(t), Defaults()), "LR")
+	if !strings.Contains(out, "  class leaving_terraform forget\n") {
+		t.Errorf("leaving container has no forget class:\n%s", out)
+	}
+}
+
+var eraserNamedColour = regexp.MustCompile(`color: [a-z]`)
+var eraserColourProp = regexp.MustCompile(`, color: "#[0-9a-f]{6}"`)
 
 func TestBuild_ImportsPolicies(t *testing.T) {
 	mk := func(n int) *core.Report {
@@ -268,7 +328,7 @@ func FuzzLabels(f *testing.F) {
 		}
 		for _, line := range strings.Split(Eraser(g, "LR"), "\n") {
 			if i := strings.Index(line, `label: "`); i >= 0 {
-				rest := line[i+len(`label: "`):]
+				rest := eraserColourProp.ReplaceAllString(line[i+len(`label: "`):], "")
 				if strings.Count(rest, `"`) != 1 {
 					t.Fatalf("unescaped Eraser label: %q", line)
 				}

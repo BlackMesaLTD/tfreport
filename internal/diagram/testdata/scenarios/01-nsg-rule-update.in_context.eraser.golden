@@ -1,0 +1,25 @@
+// tfreport plan diagram (in_context)
+direction right
+m_module_bootstrap_e810f1 [label: "bootstrap", color: "#bdbdbd"]
+m_module_monitor_ed04b5 [label: "monitor", color: "#bdbdbd"]
+m_module_peering_78f9e3 [label: "peering", color: "#bdbdbd"]
+m_module_rt_custom_b70113 [label: "rt_custom", color: "#bdbdbd"]
+m_module_vm_0dd19e [label: "vm · 3 instances", color: "#bdbdbd"]
+m_module_vnet_824ad2 [label: "⚠️ vnet", color: "#b58900"] {
+  n_vnet_managed_module_vnet_bb6adb [label: "⚠️ nsg app · NSG rule extra https", icon: azure-network-security-groups, color: "#b58900"]
+  n_vnet_unchanged_azurerm_n_4354df [label: "3 NSGs unchanged", icon: azure-network-security-groups, color: "#bdbdbd"]
+  n_vnet_unchanged_azurerm_n_c98f7c [label: "11 NSG rules unchanged", icon: azure-network-security-groups, color: "#bdbdbd"]
+  n_vnet_unchanged_azurerm_s_15f0bb [label: "3 subnets unchanged", icon: azure-subnet, color: "#bdbdbd"]
+  n_vnet_unchanged_azurerm_s_6b9c65 [label: "3 subnet network security group associations unchanged", icon: azure-network-security-groups, color: "#bdbdbd"]
+  n_vnet_unchanged_azurerm_s_9cc1f4 [label: "3 subnet route table associations unchanged", icon: azure-route-tables, color: "#bdbdbd"]
+  n_vnet_unchanged_azurerm_v_748b3a [label: "1 virtual network unchanged", icon: azure-virtual-networks, color: "#bdbdbd"]
+}
+m_module_bootstrap_e810f1 --> m_module_rt_custom_b70113: resource_group
+m_module_bootstrap_e810f1 --> m_module_vm_0dd19e: resource_group
+m_module_bootstrap_e810f1 --> m_module_vnet_824ad2: bootstrap, subnets
+m_module_rt_custom_b70113 --> m_module_vnet_824ad2: subnets
+m_module_vnet_824ad2 --> m_module_monitor_ed04b5: vnet_id
+m_module_vnet_824ad2 --> m_module_peering_78f9e3: spoke
+m_module_vnet_824ad2 --> m_module_vm_0dd19e: subnet_id
+
+<!-- legend: ⚠️ changed in place · ⬜ unchanged · arrows = Terraform inputs between modules, not network connections -->

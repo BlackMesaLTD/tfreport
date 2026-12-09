@@ -28,29 +28,28 @@ type ActionInfo struct {
 // diagram renderer so the legend never disagrees with the tables.
 type ChangeStyle struct {
 	Fill   string // Mermaid fill (hex)
-	Stroke string // Mermaid stroke (hex)
-	Dashed bool   // dashed border
-	Eraser string // Eraser `color` value
+	Stroke string // Mermaid stroke and Eraser `color` (hex); Eraser derives its fill from it
+	Dashed bool   // dashed border (Mermaid)
 	Word   string // legend wording, e.g. "changed in place"
 }
 
 // UnchangedStyle draws resources and modules with nothing to change (and
 // data-source reads).
-var UnchangedStyle = ChangeStyle{Fill: "#f5f5f5", Stroke: "#bdbdbd", Eraser: "gray", Word: "unchanged"}
+var UnchangedStyle = ChangeStyle{Fill: "#f5f5f5", Stroke: "#bdbdbd", Word: "unchanged"}
 
 // actionRegistry lists every Action in canonical display order:
 // create, update, delete, replace, forget, read, no-op.
 var actionRegistry = []ActionInfo{
 	{Action: ActionCreate, Severity: 3, PlanVerb: "to add", Emoji: "✅", DiffSymbol: "+", DefaultImpact: ImpactLow, LabelChars: []string{"+"}, ConfigKey: "create",
-		Style: ChangeStyle{Fill: "#d4f8d4", Stroke: "#2e7d32", Eraser: "green", Word: "new"}},
+		Style: ChangeStyle{Fill: "#d4f8d4", Stroke: "#2e7d32", Word: "new"}},
 	{Action: ActionUpdate, Severity: 4, PlanVerb: "to change", Emoji: "⚠️", DiffSymbol: "!", DefaultImpact: ImpactMedium, LabelChars: []string{"~"}, ConfigKey: "update",
-		Style: ChangeStyle{Fill: "#fff3c4", Stroke: "#b58900", Eraser: "orange", Word: "changed in place"}},
+		Style: ChangeStyle{Fill: "#fff3c4", Stroke: "#b58900", Word: "changed in place"}},
 	{Action: ActionDelete, Severity: 5, PlanVerb: "to destroy", Emoji: "❗", DiffSymbol: "-", DefaultImpact: ImpactHigh, LabelChars: []string{"-"}, ConfigKey: "delete",
-		Style: ChangeStyle{Fill: "#fbd5d5", Stroke: "#c62828", Eraser: "red", Word: "removed"}},
+		Style: ChangeStyle{Fill: "#fbd5d5", Stroke: "#c62828", Word: "removed"}},
 	{Action: ActionReplace, Severity: 6, PlanVerb: "to replace", Emoji: "❗", DiffSymbol: "!", DefaultImpact: ImpactCritical, LabelChars: []string{"+", "-"}, ConfigKey: "replace",
-		Style: ChangeStyle{Fill: "#fbd5d5", Stroke: "#c62828", Dashed: true, Eraser: "red", Word: "destroyed and recreated"}},
+		Style: ChangeStyle{Fill: "#fbd5d5", Stroke: "#c62828", Dashed: true, Word: "destroyed and recreated"}},
 	{Action: ActionForget, Severity: 2, PlanVerb: "to forget", Emoji: "\U0001F4E4", DiffSymbol: ".", DefaultImpact: ImpactMedium, LabelChars: []string{"~"}, ConfigKey: "forget",
-		Style: ChangeStyle{Fill: "#ead7c3", Stroke: "#6d4c41", Dashed: true, Eraser: "brown", Word: "no longer managed — stays in the cloud"}},
+		Style: ChangeStyle{Fill: "#ead7c3", Stroke: "#6d4c41", Dashed: true, Word: "no longer managed — stays in the cloud"}},
 	{Action: ActionRead, Severity: 1, PlanVerb: "to read", Emoji: "♻️", DiffSymbol: "#", DefaultImpact: ImpactLow, ConfigKey: "read",
 		Style: UnchangedStyle},
 	{Action: ActionNoOp, Severity: 0, DiffSymbol: " ", DefaultImpact: ImpactNone,

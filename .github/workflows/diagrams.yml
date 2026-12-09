@@ -1,25 +1,25 @@
 name: Diagrams
 
-# End-to-end renderer checks for plan diagrams — one job per format. Both
-# put the rendered diagrams in the job's step summary, so every run shows
-# what the feature produces.
-# Every diagram sits in its own collapsible <details> block.
-#   Mermaid — every view, inline in the step summary, and validated with
-#             mermaid-cli (headless Chrome on the runner); any parse/render
-#             error fails the job.
-#   Eraser  — the changes_only diagram rendered through the Eraser API:
-#             every resource carries its own Azure icon, modules are linked.
-#             Image embedded in the step summary, PNG uploaded as an
-#             artifact, editable Eraser file linked. Needs the
-#             ERASER_API_TOKEN secret; skipped with a notice without it
-#             (forks). One render (~$0.20) per run, and the workflow only
-#             runs when diagram code, the icon table or a fixture changes.
-#             The image URL is public — fine for these synthetic fixtures.
+# End-to-end renderer checks for plan diagrams — one job per format, at
+# parity: both run scripts/diagram_demo.py over the SAME fixtures and views
+# with the same checks, and both write every diagram into the step summary,
+# one collapsed <details> per view under a heading per fixture.
 #
-# Fixture: testdata/diagram_azure_plan.json — the real terraform plan from
-# scripts/gen-diagram-fixture.sh (module links, depends_on, nested modules,
-# every change type) with its terraform_data resources relabelled to the
-# azurerm types they stand for, so diagrams show links and Azure icons.
+# Fixtures:
+#   testdata/diagram_azure_plan.json      kitchen sink — every change type
+#   testdata/diagram/scenarios/*/plan.json nested spoke estate, one change
+#                                          each (scripts/gen_diagram_scenarios.py)
+# Views: overview, in_context, changes_only.
+#
+#   Mermaid — inline in the step summary, and validated with mermaid-cli
+#             (headless Chrome); any parse/render error fails the job.
+#   Eraser  — rendered through the Eraser API: image + editable file per
+#             diagram, PNGs uploaded as an artifact. Needs ERASER_API_TOKEN;
+#             without it (forks) the job still checks and summarises the
+#             Eraser code, and renders nothing. ~$0.20 per render: 6 fixtures
+#             × 3 views = 18 renders (~$3.60) per run, so the workflow only
+#             runs when diagram code, the icon table or a fixture changes.
+#             Image URLs are public — fine for these synthetic fixtures.
 
 on:
   pull_request:
@@ -36,6 +36,8 @@ on:
       - "testdata/diagram_azure_plan.*"
       - "scripts/gen-diagram-fixture.sh"
       - "scripts/eraser_render.py"
+      - "scripts/diagram_demo.py"
+      - "scripts/gen_diagram_scenarios.py"
       - ".github/action/diagram/**"
       - ".github/workflows/diagrams.yml"
   push:
@@ -53,6 +55,8 @@ on:
       - "testdata/diagram_azure_plan.*"
       - "scripts/gen-diagram-fixture.sh"
       - "scripts/eraser_render.py"
+      - "scripts/diagram_demo.py"
+      - "scripts/gen_diagram_scenarios.py"
       - ".github/action/diagram/**"
       - ".github/workflows/diagrams.yml"
   workflow_dispatch:
@@ -78,39 +82,14 @@ jobs:
           node-version: "22"
       - name: Build
         run: go build -o tfreport ./cmd/tfreport
-      - name: Render every view into the step summary
-        run: |
-          mkdir -p out
-          cat > out/demo.yml <<'YAML'
-          output:
-            targets:
-              markdown:
-                template: |
-                  {{- range $v := list "changes_only" "in_context" "overview" }}
-                  <details><summary>Mermaid — {{ $v }}</summary>
-
-                  {{ diagram "view" $v }}
-
-                  </details>
-
-                  {{ end }}
-          YAML
-          {
-            echo "## Mermaid plan diagrams"
-            echo
-            ./tfreport -q -c out/demo.yml --plan-file testdata/diagram_azure_plan.json --target markdown
-          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Render every fixture and view into the step summary
+        run: python3 scripts/diagram_demo.py --format mermaid --out out/diagrams --summary "$GITHUB_STEP_SUMMARY"
       - name: Validate with mermaid-cli
         run: |
           echo '{"args":["--no-sandbox"]}' > out/puppeteer.json
-          for fixture in diagram_plan diagram_azure_plan; do
-            for view in overview in_context changes_only; do
-              f="out/$fixture.$view.mmd"
-              ./tfreport -q --diagram-view "$view" --plan-file "testdata/$fixture.json" --target mermaid > "$f"
-              [ -s "$f" ] || { echo "::error::empty Mermaid output: $f"; exit 1; }
-              npx -y @mermaid-js/mermaid-cli@11 -p out/puppeteer.json -i "$f" -o "${f%.mmd}.svg"
-              [ -s "${f%.mmd}.svg" ] || { echo "::error::mermaid-cli produced no SVG for $f"; exit 1; }
-            done
+          for f in out/diagrams/*/*.mmd; do
+            npx -y @mermaid-js/mermaid-cli@11 -q -p out/puppeteer.json -i "$f" -o "${f%.mmd}.svg"
+            [ -s "${f%.mmd}.svg" ] || { echo "::error::mermaid-cli produced no SVG for $f"; exit 1; }
           done
       - uses: actions/upload-artifact@v6
         if: always()
@@ -125,54 +104,23 @@ jobs:
     env:
       ERASER_API_TOKEN: ${{ secrets.ERASER_API_TOKEN }}
     steps:
-      - name: Skip without a token
-        if: env.ERASER_API_TOKEN == ''
-        run: echo "::notice::ERASER_API_TOKEN is not available (fork or unset) — Eraser render test skipped"
       - uses: actions/checkout@v5
-        if: env.ERASER_API_TOKEN != ''
       - uses: actions/setup-go@v6
-        if: env.ERASER_API_TOKEN != ''
         with:
           go-version-file: go.mod
-      - name: Render changes_only (Azure icons, module links)
-        if: env.ERASER_API_TOKEN != ''
+      - name: Build
+        run: go build -o tfreport ./cmd/tfreport
+      - name: Render every fixture and view into the step summary
         run: |
-          go build -o tfreport ./cmd/tfreport
-          mkdir -p out
-          ./tfreport -q --diagram-view changes_only --plan-file testdata/diagram_azure_plan.json --target eraser > out/changes_only.eraser
-          # Every resource node must carry its own Azure icon (no config needed).
-          nodes=$(grep -c '^  n_' out/changes_only.eraser)
-          with_icon=$(grep '^  n_' out/changes_only.eraser | grep -c 'icon: azure-')
-          [ "$nodes" -gt 0 ] && [ "$nodes" = "$with_icon" ] || { echo "::error::$with_icon of $nodes resource nodes have an icon"; exit 1; }
-          # Modules must be linked.
-          grep -q -- ' --> ' out/changes_only.eraser || { echo "::error::no links between modules"; exit 1; }
-          python3 scripts/eraser_render.py render --code out/changes_only.eraser \
-            --public-image-url --create-file "tfreport CI — changes_only (${GITHUB_SHA::7})" > out/links.json
-          image=$(python3 -c 'import json; print(json.load(open("out/links.json"))["imageUrl"])')
-          file=$(python3 -c 'import json; print(json.load(open("out/links.json"))["fileUrl"])')
-          curl -fsSL "$image" -o out/changes_only.png
-          head -c 8 out/changes_only.png | od -An -tx1 | grep -q '89 50 4e 47' || { echo "::error::downloaded image is not a PNG"; exit 1; }
-          {
-            echo "## Eraser plan diagram"
-            echo
-            echo "<details><summary>Eraser — changes_only (image)</summary>"
-            echo
-            echo "![changes_only diagram rendered by Eraser]($image)"
-            echo
-            echo "[Open the editable diagram in Eraser]($file)"
-            echo
-            echo "</details>"
-            echo
-            echo "<details><summary>Eraser — changes_only (diagram code)</summary>"
-            echo
-            echo '```'
-            cat out/changes_only.eraser
-            echo '```'
-            echo
-            echo "</details>"
-          } >> "$GITHUB_STEP_SUMMARY"
+          render=public
+          if [ -z "$ERASER_API_TOKEN" ]; then
+            echo "::notice::ERASER_API_TOKEN is not available (fork or unset) — Eraser code checked, not rendered"
+            render=none
+          fi
+          python3 scripts/diagram_demo.py --format eraser --render "$render" --run-label "${GITHUB_SHA::7}" \
+            --out out/diagrams --summary "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v6
-        if: always() && env.ERASER_API_TOKEN != ''
+        if: always()
         with:
           name: diagrams-eraser
           path: out/

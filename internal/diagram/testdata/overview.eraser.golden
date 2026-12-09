@@ -1,13 +1,13 @@
 // tfreport plan diagram (overview)
 direction right
-m_module_972265 [label: "root module", color: orange]
-m_module_bootstrap_e810f1 [label: "bootstrap", color: blue]
-m_module_monitor_ed04b5 [label: "monitor", color: gray]
-m_module_nsg_e7fd47 [label: "nsg · 2 instances", color: red]
-m_module_spoke_60e663 [label: "spoke — renamed from spoke_old", color: blue]
-m_module_vnet_824ad2 [label: "vnet", color: red]
-leaving_terraform [label: "Leaving Terraform", color: brown] {
-  m_module_legacy_f5c7e0 [label: "legacy", color: brown]
+m_module_972265 [label: "⚠️ root module", color: "#b58900"]
+m_module_bootstrap_e810f1 [label: "↪️ bootstrap", color: "#1565c0"]
+m_module_monitor_ed04b5 [label: "monitor", color: "#bdbdbd"]
+m_module_nsg_e7fd47 [label: "❗ nsg · 2 instances", color: "#c62828"]
+m_module_spoke_60e663 [label: "↪️ spoke — renamed from spoke_old", color: "#1565c0"]
+m_module_vnet_824ad2 [label: "🔁 vnet", color: "#c62828"]
+leaving_terraform [label: "📤 Leaving Terraform", color: "#6d4c41"] {
+  m_module_legacy_f5c7e0 [label: "📤 legacy", color: "#6d4c41"]
 }
 m_module_bootstrap_e810f1 --> m_module_vnet_824ad2: rg_name
 m_module_nsg_e7fd47 --> m_module_monitor_ed04b5: depends on

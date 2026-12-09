@@ -1,0 +1,112 @@
+
+Terraform used the selected providers to generate the following execution
+plan. Resource actions are indicated with the following symbols:
+  ~ update in-place
+
+Terraform will perform the following actions:
+
+  # module.vnet.azurerm_subnet.subnet["app"] will be updated in-place
+  ~ resource "azurerm_subnet" "subnet" {
+        id               = "id-0019"
+      ~ input            = {
+          ~ prefix = "10.0.0.0/26" -> "10.0.0.0/25"
+        }
+      ~ output           = {
+          - prefix = "10.0.0.0/26"
+        } -> (known after apply)
+        # (1 unchanged attribute hidden)
+    }
+
+  # module.vnet.module.nsg["app"].azurerm_network_security_rule.extra["https"] will be updated in-place
+  ~ resource "azurerm_network_security_rule" "extra" {
+        id               = "id-0037"
+      ~ input            = {
+          ~ destination = "10.0.0.0/26" -> "10.0.0.0/25"
+            # (3 unchanged attributes hidden)
+        }
+      ~ output           = {
+          - destination = "10.0.0.0/26"
+          - port        = "443"
+          - priority    = 200
+          - source      = "10.10.0.0/16"
+        } -> (known after apply)
+        # (1 unchanged attribute hidden)
+    }
+
+  # module.vnet.module.nsg["app"].azurerm_network_security_rule.inter["data"] will be updated in-place
+  ~ resource "azurerm_network_security_rule" "inter" {
+        id               = "id-0038"
+      ~ input            = {
+          ~ destination = "10.0.0.0/26" -> "10.0.0.0/25"
+            # (2 unchanged attributes hidden)
+        }
+      ~ output           = {
+          - destination = "10.0.0.0/26"
+          - priority    = 110
+          - source      = "10.0.1.0/26"
+        } -> (known after apply)
+        # (1 unchanged attribute hidden)
+    }
+
+  # module.vnet.module.nsg["app"].azurerm_network_security_rule.inter["web"] will be updated in-place
+  ~ resource "azurerm_network_security_rule" "inter" {
+        id               = "id-0039"
+      ~ input            = {
+          ~ destination = "10.0.0.0/26" -> "10.0.0.0/25"
+            # (2 unchanged attributes hidden)
+        }
+      ~ output           = {
+          - destination = "10.0.0.0/26"
+          - priority    = 110
+          - source      = "10.0.2.0/26"
+        } -> (known after apply)
+        # (1 unchanged attribute hidden)
+    }
+
+  # module.vnet.module.nsg["app"].azurerm_network_security_rule.intra will be updated in-place
+  ~ resource "azurerm_network_security_rule" "intra" {
+        id               = "id-0040"
+      ~ input            = {
+          ~ destination = "10.0.0.0/26" -> "10.0.0.0/25"
+          ~ source      = "10.0.0.0/26" -> "10.0.0.0/25"
+            # (1 unchanged attribute hidden)
+        }
+      ~ output           = {
+          - destination = "10.0.0.0/26"
+          - priority    = 100
+          - source      = "10.0.0.0/26"
+        } -> (known after apply)
+        # (1 unchanged attribute hidden)
+    }
+
+  # module.vnet.module.nsg["data"].azurerm_network_security_rule.inter["app"] will be updated in-place
+  ~ resource "azurerm_network_security_rule" "inter" {
+        id               = "id-0046"
+      ~ input            = {
+          ~ source      = "10.0.0.0/26" -> "10.0.0.0/25"
+            # (2 unchanged attributes hidden)
+        }
+      ~ output           = {
+          - destination = "10.0.1.0/26"
+          - priority    = 110
+          - source      = "10.0.0.0/26"
+        } -> (known after apply)
+        # (1 unchanged attribute hidden)
+    }
+
+  # module.vnet.module.nsg["web"].azurerm_network_security_rule.inter["app"] will be updated in-place
+  ~ resource "azurerm_network_security_rule" "inter" {
+        id               = "id-0042"
+      ~ input            = {
+          ~ source      = "10.0.0.0/26" -> "10.0.0.0/25"
+            # (2 unchanged attributes hidden)
+        }
+      ~ output           = {
+          - destination = "10.0.2.0/26"
+          - priority    = 110
+          - source      = "10.0.0.0/26"
+        } -> (known after apply)
+        # (1 unchanged attribute hidden)
+    }
+
+Plan: 0 to add, 7 to change, 0 to destroy.

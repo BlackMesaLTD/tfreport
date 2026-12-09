@@ -1,0 +1,261 @@
+
+Terraform used the selected providers to generate the following execution
+plan. Resource actions are indicated with the following symbols:
+  + create
+
+Terraform will perform the following actions:
+
+  # module.peering["hub-b"].azurerm_virtual_network_peering.hub_to_spoke will be created
+  + resource "azurerm_virtual_network_peering" "hub_to_spoke" {
+      + id     = (known after apply)
+      + input  = {
+          + allow_gateway_transit = true
+          + from                  = "hub-b"
+          + to                    = "id-0011"
+        }
+      + output = (known after apply)
+    }
+
+  # module.peering["hub-b"].azurerm_virtual_network_peering.spoke_to_hub will be created
+  + resource "azurerm_virtual_network_peering" "spoke_to_hub" {
+      + id     = (known after apply)
+      + input  = {
+          + from                = "id-0011"
+          + to                  = "hub-b"
+          + use_remote_gateways = true
+        }
+      + output = (known after apply)
+    }
+
+  # module.rt_custom.azurerm_route.route["backup"] will be created
+  + resource "azurerm_route" "route" {
+      + id     = (known after apply)
+      + input  = {
+          + next_hop    = "10.255.0.4"
+          + prefix      = "10.20.0.0/24"
+          + route_table = "id-0014"
+        }
+      + output = (known after apply)
+    }
+
+  # module.vm["db-01"].azurerm_linux_virtual_machine.linux_virtual_machine will be created
+  + resource "azurerm_linux_virtual_machine" "linux_virtual_machine" {
+      + id               = (known after apply)
+      + input            = {
+          + name           = "db-01"
+          + resource_group = "rg-spoke1-main"
+          + size           = "Standard_D2s_v5"
+        }
+      + output           = (known after apply)
+      + triggers_replace = (known after apply)
+    }
+
+  # module.vm["db-01"].azurerm_managed_disk.managed_disk[0] will be created
+  + resource "azurerm_managed_disk" "managed_disk" {
+      + id     = (known after apply)
+      + input  = {
+          + size_gb = 256
+        }
+      + output = (known after apply)
+    }
+
+  # module.vm["db-01"].azurerm_network_interface.network_interface will be created
+  + resource "azurerm_network_interface" "network_interface" {
+      + id               = (known after apply)
+      + input            = {
+          + public_ip = null
+        }
+      + output           = (known after apply)
+      + triggers_replace = (known after apply)
+    }
+
+  # module.vm["db-01"].azurerm_virtual_machine_data_disk_attachment.virtual_machine_data_disk_attachment[0] will be created
+  + resource "azurerm_virtual_machine_data_disk_attachment" "virtual_machine_data_disk_attachment" {
+      + id               = (known after apply)
+      + triggers_replace = [
+          + (known after apply),
+          + (known after apply),
+        ]
+    }
+
+  # module.vnet.azurerm_subnet.subnet["db"] will be created
+  + resource "azurerm_subnet" "subnet" {
+      + id               = (known after apply)
+      + input            = {
+          + prefix = "10.0.3.0/26"
+        }
+      + output           = (known after apply)
+      + triggers_replace = {
+          + name = "snet-db"
+          + vnet = "id-0011"
+        }
+    }
+
+  # module.vnet.azurerm_subnet_network_security_group_association.subnet_network_security_group_association["db"] will be created
+  + resource "azurerm_subnet_network_security_group_association" "subnet_network_security_group_association" {
+      + id               = (known after apply)
+      + triggers_replace = [
+          + (known after apply),
+          + (known after apply),
+        ]
+    }
+
+  # module.vnet.azurerm_subnet_route_table_association.subnet_route_table_association["db"] will be created
+  + resource "azurerm_subnet_route_table_association" "subnet_route_table_association" {
+      + id               = (known after apply)
+      + input            = {
+          + route_table = "id-0014"
+        }
+      + output           = (known after apply)
+      + triggers_replace = [
+          + (known after apply),
+        ]
+    }
+
+  # module.vnet.module.nsg["app"].azurerm_network_security_rule.inter["db"] will be created
+  + resource "azurerm_network_security_rule" "inter" {
+      + id               = (known after apply)
+      + input            = {
+          + destination = "10.0.0.0/26"
+          + priority    = 110
+          + source      = "10.0.3.0/26"
+        }
+      + output           = (known after apply)
+      + triggers_replace = "id-0029"
+    }
+
+  # module.vnet.module.nsg["data"].azurerm_network_security_rule.inter["db"] will be created
+  + resource "azurerm_network_security_rule" "inter" {
+      + id               = (known after apply)
+      + input            = {
+          + destination = "10.0.1.0/26"
+          + priority    = 110
+          + source      = "10.0.3.0/26"
+        }
+      + output           = (known after apply)
+      + triggers_replace = "id-0031"
+    }
+
+  # module.vnet.module.nsg["db"].azurerm_network_security_rule.extra["backup"] will be created
+  + resource "azurerm_network_security_rule" "extra" {
+      + id               = (known after apply)
+      + input            = {
+          + destination = "10.0.3.0/26"
+          + port        = "445"
+          + priority    = 230
+          + source      = "10.20.0.0/24"
+        }
+      + output           = (known after apply)
+      + triggers_replace = (known after apply)
+    }
+
+  # module.vnet.module.nsg["db"].azurerm_network_security_rule.extra["rdp-admin"] will be created
+  + resource "azurerm_network_security_rule" "extra" {
+      + id               = (known after apply)
+      + input            = {
+          + destination = "10.0.3.0/26"
+          + port        = "3389"
+          + priority    = 220
+          + source      = "10.10.0.0/16"
+        }
+      + output           = (known after apply)
+      + triggers_replace = (known after apply)
+    }
+
+  # module.vnet.module.nsg["db"].azurerm_network_security_rule.extra["sql-admin"] will be created
+  + resource "azurerm_network_security_rule" "extra" {
+      + id               = (known after apply)
+      + input            = {
+          + destination = "10.0.3.0/26"
+          + port        = "1433"
+          + priority    = 210
+          + source      = "10.10.0.0/16"
+        }
+      + output           = (known after apply)
+      + triggers_replace = (known after apply)
+    }
+
+  # module.vnet.module.nsg["db"].azurerm_network_security_rule.extra["sql-app"] will be created
+  + resource "azurerm_network_security_rule" "extra" {
+      + id               = (known after apply)
+      + input            = {
+          + destination = "10.0.3.0/26"
+          + port        = "1433"
+          + priority    = 200
+          + source      = "10.0.0.0/26"
+        }
+      + output           = (known after apply)
+      + triggers_replace = (known after apply)
+    }
+
+  # module.vnet.module.nsg["db"].azurerm_network_security_rule.inter["app"] will be created
+  + resource "azurerm_network_security_rule" "inter" {
+      + id               = (known after apply)
+      + input            = {
+          + destination = "10.0.3.0/26"
+          + priority    = 110
+          + source      = "10.0.0.0/26"
+        }
+      + output           = (known after apply)
+      + triggers_replace = (known after apply)
+    }
+
+  # module.vnet.module.nsg["db"].azurerm_network_security_rule.inter["data"] will be created
+  + resource "azurerm_network_security_rule" "inter" {
+      + id               = (known after apply)
+      + input            = {
+          + destination = "10.0.3.0/26"
+          + priority    = 110
+          + source      = "10.0.1.0/26"
+        }
+      + output           = (known after apply)
+      + triggers_replace = (known after apply)
+    }
+
+  # module.vnet.module.nsg["db"].azurerm_network_security_rule.inter["web"] will be created
+  + resource "azurerm_network_security_rule" "inter" {
+      + id               = (known after apply)
+      + input            = {
+          + destination = "10.0.3.0/26"
+          + priority    = 110
+          + source      = "10.0.2.0/26"
+        }
+      + output           = (known after apply)
+      + triggers_replace = (known after apply)
+    }
+
+  # module.vnet.module.nsg["db"].azurerm_network_security_rule.intra will be created
+  + resource "azurerm_network_security_rule" "intra" {
+      + id               = (known after apply)
+      + input            = {
+          + destination = "10.0.3.0/26"
+          + priority    = 100
+          + source      = "10.0.3.0/26"
+        }
+      + output           = (known after apply)
+      + triggers_replace = (known after apply)
+    }
+
+  # module.vnet.module.nsg["db"].azurerm_network_security_group.network_security_group will be created
+  + resource "azurerm_network_security_group" "network_security_group" {
+      + id               = (known after apply)
+      + input            = {
+          + resource_group = "rg-spoke1-nsg"
+        }
+      + output           = (known after apply)
+      + triggers_replace = "nsg-snet-db"
+    }
+
+  # module.vnet.module.nsg["web"].azurerm_network_security_rule.inter["db"] will be created
+  + resource "azurerm_network_security_rule" "inter" {
+      + id               = (known after apply)
+      + input            = {
+          + destination = "10.0.2.0/26"
+          + priority    = 110
+          + source      = "10.0.3.0/26"
+        }
+      + output           = (known after apply)
+      + triggers_replace = "id-0033"
+    }
+
+Plan: 22 to add, 0 to change, 0 to destroy.

@@ -38,6 +38,9 @@ func Legend(g Graph) string {
 	return line
 }
 
+// leavingTitle heads the container for modules with no configuration left.
+var leavingTitle = withMarker(KindForget.Emoji(), "Leaving Terraform")
+
 // EdgeCount is the number of edges the renderer will draw.
 func (g Graph) EdgeCount() int { return len(g.Edges) }
 
@@ -72,12 +75,12 @@ func Mermaid(g Graph, direction string) string {
 			if grp.Stub {
 				cls = "stub"
 			}
-			fmt.Fprintf(&b, "%s%s[\"%s\"]:::%s\n", indent, grp.ID, mermaidEscape(grp.Label), cls)
+			fmt.Fprintf(&b, "%s%s[\"%s\"]:::%s\n", indent, grp.ID, mermaidEscape(grp.Title()), cls)
 			return
 		}
-		fmt.Fprintf(&b, "%ssubgraph %s[\"%s\"]\n", indent, grp.ID, mermaidEscape(grp.Label))
+		fmt.Fprintf(&b, "%ssubgraph %s[\"%s\"]\n", indent, grp.ID, mermaidEscape(grp.Title()))
 		for _, n := range grp.Nodes {
-			fmt.Fprintf(&b, "%s  %s[\"%s\"]:::%s\n", indent, n.ID, mermaidEscape(n.Label), n.Kind)
+			fmt.Fprintf(&b, "%s  %s[\"%s\"]:::%s\n", indent, n.ID, mermaidEscape(n.Title()), n.Kind)
 		}
 		fmt.Fprintf(&b, "%send\n", indent)
 		classes = append(classes, grp.ID+" "+string(grp.Kind))
@@ -92,11 +95,13 @@ func Mermaid(g Graph, direction string) string {
 		writeGroup(grp, "  ")
 	}
 	if len(leaving) > 0 {
-		b.WriteString("  subgraph leaving_terraform[\"Leaving Terraform\"]\n")
+		fmt.Fprintf(&b, "  subgraph leaving_terraform[\"%s\"]\n", mermaidEscape(leavingTitle))
 		for _, grp := range leaving {
 			writeGroup(grp, "    ")
 		}
 		b.WriteString("  end\n")
+		// Unclassed subgraphs take Mermaid's default (yellow) fill.
+		classes = append(classes, "leaving_terraform "+string(KindForget))
 	}
 	for _, e := range g.Edges {
 		fmt.Fprintf(&b, "  %s -.->|%s| %s\n", e.From, mermaidEscape(e.Label), e.To)
@@ -142,7 +147,10 @@ func eraserProps(label string, k Kind, icon string) string {
 	if icon != "" {
 		props = append(props, "icon: "+icon)
 	}
-	props = append(props, "color: "+k.Style().Eraser)
+	// Quoted hex — the same colour Mermaid strokes with. Eraser's named
+	// colours are a fixed palette; an unknown name (e.g. "brown") silently
+	// falls back to another colour.
+	props = append(props, fmt.Sprintf(`color: "%s"`, k.Style().Stroke))
 	return "[" + strings.Join(props, ", ") + "]"
 }
 
@@ -154,12 +162,12 @@ func Eraser(g Graph, direction string) string {
 
 	writeGroup := func(grp Group, indent string) {
 		if grp.Collapsed {
-			fmt.Fprintf(&b, "%s%s %s\n", indent, grp.ID, eraserProps(grp.Label, grp.Kind, grp.Icon))
+			fmt.Fprintf(&b, "%s%s %s\n", indent, grp.ID, eraserProps(grp.Title(), grp.Kind, grp.Icon))
 			return
 		}
-		fmt.Fprintf(&b, "%s%s %s {\n", indent, grp.ID, eraserProps(grp.Label, grp.Kind, grp.Icon))
+		fmt.Fprintf(&b, "%s%s %s {\n", indent, grp.ID, eraserProps(grp.Title(), grp.Kind, grp.Icon))
 		for _, n := range grp.Nodes {
-			fmt.Fprintf(&b, "%s  %s %s\n", indent, n.ID, eraserProps(n.Label, n.Kind, n.Icon))
+			fmt.Fprintf(&b, "%s  %s %s\n", indent, n.ID, eraserProps(n.Title(), n.Kind, n.Icon))
 		}
 		fmt.Fprintf(&b, "%s}\n", indent)
 	}
@@ -173,7 +181,7 @@ func Eraser(g Graph, direction string) string {
 		writeGroup(grp, "")
 	}
 	if len(leaving) > 0 {
-		fmt.Fprintf(&b, "leaving_terraform %s {\n", eraserProps("Leaving Terraform", KindForget, ""))
+		fmt.Fprintf(&b, "leaving_terraform %s {\n", eraserProps(leavingTitle, KindForget, ""))
 		for _, grp := range leaving {
 			writeGroup(grp, "  ")
 		}

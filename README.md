@@ -134,7 +134,9 @@ between modules** (labelled with the input that carries the value — e.g.
 **resources coloured by change** — the same vocabulary as the tables
 (✅ new · ⚠️ changed in place · ❗ removed · 🔁 destroyed and recreated ·
 📤 no longer managed · 📥 brought under Terraform · ↪️ renamed in Terraform
-only · ⬜ unchanged).
+only · ⬜ unchanged). Every changed module and resource leads its title with
+that emoji (`⚠️📥 key vault` = imported and changed), so the change reads
+without colour; both formats use the same hex colours.
 
 Three views:
 
@@ -149,7 +151,7 @@ Two formats, one model:
 - **Eraser** (primary) — [eraser.io](https://www.eraser.io) diagram code where
   every resource carries the icon of its type (`azurerm_virtual_network` →
   `azure-virtual-networks`). Icons come from the provider's built-in preset
-  automatically — 32 azurerm types today — and can be added or overridden per
+  automatically — 39 azurerm types today — and can be added or overridden per
   type in config. The
   [`tfreport-diagram`](.github/action/diagram/action.yml) composite action
   renders it through the Eraser API — PNG as a workflow artifact and/or an
@@ -182,6 +184,25 @@ report from tfreport ≥ v0.6 (schema 3). Modules that leave Terraform
 VNet → subnet) rather than a change picture, run
 [Terravision](https://github.com/patrickchugh/terravision) as a separate
 CI step. Block reference: [`diagram`](docs/blocks.md#diagram).
+
+### Trying it locally
+
+`scripts/diagram_demo.py` draws every fixture in every view, in both
+formats — the same script the Diagrams workflow runs:
+
+```bash
+go build -o tfreport ./cmd/tfreport
+python3 scripts/diagram_demo.py --out out/diagrams --summary out/diagrams.md
+ERASER_API_TOKEN=… python3 scripts/diagram_demo.py --format eraser --render png   # PNGs, nothing published
+```
+
+Fixtures: `testdata/diagram_azure_plan.json` (every change type) and the
+scenarios under `testdata/diagram/scenarios/` — real Terraform plans of one
+nested spoke estate (`testdata/diagram/estate/`), one change each: an NSG
+rule edit, a subnet resize, a subnet replacement that cascades to its VMs,
+a new workload, and an adopt-and-refactor (forget, move, import, delete).
+Regenerate them with `scripts/gen_diagram_scenarios.py` (needs `terraform`,
+no provider or credentials); never hand-edit `plan.json` / `plan.txt`.
 
 ## Example Output
 

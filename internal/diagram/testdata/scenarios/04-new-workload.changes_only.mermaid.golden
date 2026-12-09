@@ -1,0 +1,45 @@
+flowchart LR
+  m_module_bootstrap_e810f1["bootstrap"]:::stub
+  m_module_monitor_ed04b5["monitor"]:::stub
+  subgraph m_module_peering_78f9e3["✅ peering · 2 instances"]
+    n_peering_managed_module_p_5fe634["✅ hub-b · VNet peering hub_to_spoke"]:::create
+    n_peering_managed_module_p_1055a2["✅ hub-b · VNet peering spoke_to_hub"]:::create
+  end
+  subgraph m_module_rt_custom_b70113["✅ rt_custom"]
+    n_rt_custom_managed_module_c3712b["✅ route route backup"]:::create
+  end
+  subgraph m_module_vm_0dd19e["✅ vm · 4 instances"]
+    n_vm_managed_module_vm_db_3980b7["✅ db-01 · Linux VM linux_virtual_machine"]:::create
+    n_vm_managed_module_vm_db_039921["✅ db-01 · managed disk managed_disk #35;0"]:::create
+    n_vm_managed_module_vm_db_ccf483["✅ db-01 · NIC network_interface"]:::create
+    n_vm_managed_module_vm_db_ee8603["✅ db-01 · virtual machine data disk attachment virtual_machine_data_disk_attachment #35;0"]:::create
+  end
+  subgraph m_module_vnet_824ad2["✅ vnet"]
+    n_vnet_managed_module_vnet_6eb7a7["✅ nsg db · NSG network_security_group"]:::create
+    n_vnet_create_managed_azur_203ca0["✅ 11 NSG rules"]:::create
+    n_vnet_managed_module_vnet_6733cb["✅ subnet subnet db"]:::create
+    n_vnet_managed_module_vnet_52c4a1["✅ subnet network security group association subnet_network_security_group_association db"]:::create
+    n_vnet_managed_module_vnet_f3eed9["✅ subnet route table association subnet_route_table_association db"]:::create
+  end
+  m_module_bootstrap_e810f1 -.->|resource_group| m_module_rt_custom_b70113
+  m_module_bootstrap_e810f1 -.->|resource_group| m_module_vm_0dd19e
+  m_module_bootstrap_e810f1 -.->|bootstrap, subnets| m_module_vnet_824ad2
+  m_module_rt_custom_b70113 -.->|subnets| m_module_vnet_824ad2
+  m_module_vnet_824ad2 -.->|vnet_id| m_module_monitor_ed04b5
+  m_module_vnet_824ad2 -.->|spoke| m_module_peering_78f9e3
+  m_module_vnet_824ad2 -.->|subnet_id| m_module_vm_0dd19e
+  class m_module_peering_78f9e3 create
+  class m_module_rt_custom_b70113 create
+  class m_module_vm_0dd19e create
+  class m_module_vnet_824ad2 create
+  classDef replace fill:#fbd5d5,stroke:#c62828,color:#000,stroke-dasharray:5 3
+  classDef delete fill:#fbd5d5,stroke:#c62828,color:#000
+  classDef update fill:#fff3c4,stroke:#b58900,color:#000
+  classDef create fill:#d4f8d4,stroke:#2e7d32,color:#000
+  classDef forget fill:#ead7c3,stroke:#6d4c41,color:#000,stroke-dasharray:5 3
+  classDef import fill:#e3d7f7,stroke:#6a1b9a,color:#000
+  classDef move fill:#d6e8fb,stroke:#1565c0,color:#000
+  classDef unchanged fill:#f5f5f5,stroke:#bdbdbd,color:#000
+  classDef stub fill:#f5f5f5,stroke:#bdbdbd,color:#616161,stroke-dasharray:3 3
+
+<!-- legend: ✅ new · ⬜ unchanged · arrows = Terraform inputs between modules, not network connections -->
