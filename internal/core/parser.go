@@ -16,7 +16,11 @@ func ParsePlan(data []byte) ([]ResourceChange, error) {
 	if err != nil {
 		return nil, err
 	}
+	return changesFromPlan(plan), nil
+}
 
+// changesFromPlan converts an already-decoded plan's resource_changes.
+func changesFromPlan(plan *tfjson.Plan) []ResourceChange {
 	changes := make([]ResourceChange, 0, len(plan.ResourceChanges))
 	for _, rc := range plan.ResourceChanges {
 		if rc == nil || rc.Change == nil {
@@ -26,6 +30,8 @@ func ParsePlan(data []byte) ([]ResourceChange, error) {
 		changes = append(changes, ResourceChange{
 			Address:         rc.Address,
 			ModulePath:      rc.ModuleAddress,
+			Mode:            string(rc.Mode),
+			DeposedKey:      rc.DeposedKey,
 			ResourceType:    rc.Type,
 			ResourceName:    rc.Name,
 			ProviderName:    rc.ProviderName,
@@ -43,8 +49,7 @@ func ParsePlan(data []byte) ([]ResourceChange, error) {
 			AfterSensitive:  rc.Change.AfterSensitive,
 		})
 	}
-
-	return changes, nil
+	return changes
 }
 
 // decodePlan unmarshals JSON and runs terraform-json's format-version check.
@@ -140,6 +145,11 @@ func ParseModuleSources(data []byte) map[string]string {
 	if err := json.Unmarshal(data, &plan); err != nil {
 		return map[string]string{}
 	}
+	return moduleSourcesFromPlan(&plan)
+}
+
+// moduleSourcesFromPlan is ParseModuleSources over an already-decoded plan.
+func moduleSourcesFromPlan(plan *tfjson.Plan) map[string]string {
 	if plan.Config == nil || plan.Config.RootModule == nil {
 		return map[string]string{}
 	}

@@ -1,0 +1,5 @@
+{{- /* One Mermaid diagram per report (reports with nothing to draw are skipped), separated by a comment line. */ -}}
+{{- range $r := .Reports }}{{ with diagram "report" $r "format" "mermaid" "fence" false "legend" false }}%% ===== report: {{ $r.Label | default "default" }}
+{{ . }}
+
+{{ end }}{{ end -}}

@@ -152,3 +152,18 @@ output:
   #       {{ .Title }}
   #
   #       {{ deploy_checklist "preserve" true }}
+
+  # Plan diagrams (modules as containers, links between modules, resources
+  # coloured by change). Off by default in the default templates.
+  #
+  # diagram:
+  #   enabled: true
+  #   view: changes_only        # overview | in_context | changes_only
+  #   format: mermaid           # mermaid (inline on GitHub) | eraser
+  #
+  # Eraser icons per module type (resource icons come from the preset):
+  #
+  # module_types:               # (top level, not under output:)
+  #   virtual_network:
+  #     icon:
+  #       eraser: azure-virtual-networks

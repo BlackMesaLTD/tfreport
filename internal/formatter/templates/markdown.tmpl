@@ -16,6 +16,13 @@ These change what Terraform tracks, not the infrastructure.
 {{ . }}
 
 {{ end -}}
+{{/* block: diagram */}}
+{{- with diagram "auto" true }}
+## Plan diagram
+
+{{ . }}
+
+{{ end -}}
 {{/* block: module_details */}}
 ## Modules
 

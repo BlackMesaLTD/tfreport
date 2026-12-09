@@ -5,11 +5,17 @@ import "fmt"
 // GenerateReport runs the full core pipeline:
 // parse -> diff -> group -> classify -> summarize -> report
 func GenerateReport(planJSON []byte, opts ReportOptions) (*Report, error) {
-	// Step 1: Parse plan JSON
-	changes, err := ParsePlan(planJSON)
+	// Step 1: Decode the plan JSON once; resources, module sources and the
+	// module topology all come from the same decoded value.
+	plan, err := decodePlan(planJSON)
 	if err != nil {
 		return nil, err
 	}
+	changes := changesFromPlan(plan)
+
+	// Step 1b: Module topology for diagrams — captured BEFORE the no-op
+	// filter, because diagrams need the unchanged resources too.
+	topology := BuildTopology(plan, changes)
 
 	// Step 2: Filter plain no-ops unless asked to keep them
 	planned := len(changes)
@@ -99,8 +105,8 @@ func GenerateReport(planJSON []byte, opts ReportOptions) (*Report, error) {
 		totalResources += c
 	}
 
-	// Step 9: Extract module sources for type grouping
-	moduleSources := ParseModuleSources(planJSON)
+	// Step 9: Module sources for type grouping (same decoded plan)
+	moduleSources := moduleSourcesFromPlan(plan)
 
 	report := &Report{
 		ModuleGroups:   groups,
@@ -111,6 +117,7 @@ func GenerateReport(planJSON []byte, opts ReportOptions) (*Report, error) {
 		ModuleSources:  moduleSources,
 		DisplayNames:   opts.DisplayNames,
 		RuleDiffs:      ruleDiffs,
+		Topology:       topology,
 	}
 	report.PlainNoOpsDropped = plainNoOpsDropped
 	RefreshStateOpCounts(report)

@@ -1,0 +1,126 @@
+
+Terraform used the selected providers to generate the following execution
+plan. Resource actions are indicated with the following symbols:
+  + create
+  ~ update in-place
+  - destroy
+-/+ destroy and then create replacement
+ <= read (data resources)
+
+Terraform will perform the following actions:
+
+  # data.terraform_remote_state.shared will be read during apply
+  # (depends on a resource or a module with changes pending)
+ <= data "terraform_remote_state" "shared" {
+      + backend = "local"
+      + config  = {
+          + path = "./shared-state.json"
+        }
+      + outputs = (known after apply)
+    }
+
+  # terraform_data.imported_kv will be updated in-place
+  # (imported from "key-vault-1")
+  ~ resource "terraform_data" "imported_kv" {
+        id     = "key-vault-1"
+      + input  = "key-vault"
+      + output = (known after apply)
+    }
+
+  # terraform_data.imported_rt will be imported
+    resource "terraform_data" "imported_rt" {
+        id = "route-table-1"
+    }
+
+  # module.bootstrap.terraform_data.rg has moved to module.bootstrap.terraform_data.resource_group
+    resource "terraform_data" "resource_group" {
+        id     = "id-0002"
+        # (2 unchanged attributes hidden)
+    }
+
+ # module.legacy.terraform_data.peering will no longer be managed by Terraform, but will not be destroyed
+ # (destroy = false is set in the configuration)
+ . resource "terraform_data" "peering" {
+        id     = "id-0011"
+        # (2 unchanged attributes hidden)
+    }
+
+  # module.nsg["app"].terraform_data.assoc[0] will be destroyed
+  # (because index [0] is out of range for count)
+  - resource "terraform_data" "assoc" {
+      - id     = "id-0012" -> null
+      - input  = {
+          - nsg    = "id-0005"
+          - subnet = "id-0009"
+        } -> null
+      - output = {
+          - nsg    = "id-0005"
+          - subnet = "id-0009"
+        } -> null
+    }
+
+  # module.nsg["app"].terraform_data.nsg will be updated in-place
+  ~ resource "terraform_data" "nsg" {
+        id     = "id-0005"
+      ~ input  = "app-v1" -> "app-v2"
+      ~ output = "app-v1" -> (known after apply)
+    }
+
+  # module.nsg["data"].terraform_data.assoc[0] will be destroyed
+  # (because index [0] is out of range for count)
+  - resource "terraform_data" "assoc" {
+      - id     = "id-0013" -> null
+      - input  = {
+          - nsg    = "id-0006"
+          - subnet = "id-0009"
+        } -> null
+      - output = {
+          - nsg    = "id-0006"
+          - subnet = "id-0009"
+        } -> null
+    }
+
+  # module.nsg["data"].terraform_data.nsg will be updated in-place
+  ~ resource "terraform_data" "nsg" {
+        id     = "id-0006"
+      ~ input  = "data-v1" -> "data-v2"
+      ~ output = "data-v1" -> (known after apply)
+    }
+
+  # module.spoke_old.terraform_data.subnet has moved to module.spoke["app"].terraform_data.subnet
+    resource "terraform_data" "subnet" {
+        id     = "id-0007"
+        # (2 unchanged attributes hidden)
+    }
+
+  # module.spoke_old.terraform_data.vnet has moved to module.spoke["app"].terraform_data.vnet
+    resource "terraform_data" "vnet" {
+        id     = "id-0008"
+        # (2 unchanged attributes hidden)
+    }
+
+  # module.vnet.terraform_data.gateway must be replaced
+-/+ resource "terraform_data" "gateway" {
+      ~ id               = "id-0014" -> (known after apply)
+      ~ input            = {
+          ~ sku  = "basic" -> "standard"
+            # (1 unchanged attribute hidden)
+        }
+      ~ output           = {
+          - sku  = "basic"
+          - vnet = "id-0004"
+        } -> (known after apply)
+      ~ triggers_replace = "basic" -> "standard"
+    }
+
+  # module.vnet.module.subnets.terraform_data.subnet[2] will be created
+  + resource "terraform_data" "subnet" {
+      + id     = (known after apply)
+      + input  = {
+          + cidr = "10.0.2.0/24"
+          + vnet = "id-0004"
+        }
+      + output = (known after apply)
+    }
+
+Plan: 2 to import, 2 to add, 3 to change, 3 to destroy.

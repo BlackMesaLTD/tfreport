@@ -1,0 +1,25 @@
+// tfreport plan diagram (changes_only)
+direction right
+m_module_bootstrap_e810f1 [label: "bootstrap", icon: terraform, color: "#bdbdbd"]
+m_module_monitor_ed04b5 [label: "monitor", icon: terraform, color: "#bdbdbd"]
+m_module_peering_78f9e3 [label: "peering", icon: terraform, color: "#bdbdbd"]
+m_module_rt_custom_b70113 [label: "rt_custom", icon: terraform, color: "#bdbdbd"]
+m_module_vm_0dd19e [label: "vm · 3 instances", icon: terraform, color: "#bdbdbd"]
+m_module_vnet_824ad2 [label: "⚠️ vnet", icon: terraform, color: "#b58900"] {
+  m_call_module_vnet_module_11e9be [label: "⚠️ nsg · 3 instances", icon: terraform, color: "#b58900"] {
+    w_n_vnet_managed_module_vnet_bb6adb [label: "⚠️ app · NSG rule extra https", color: "#b58900"] {
+      n_vnet_managed_module_vnet_bb6adb [label: "NSG rule", icon: azure-network-security-groups, color: "#b58900"]
+    }
+  }
+}
+m_module_bootstrap_e810f1 --> m_module_rt_custom_b70113: resource_group
+m_module_bootstrap_e810f1 --> m_module_vm_0dd19e: resource_group
+m_module_bootstrap_e810f1 --> m_module_vnet_824ad2: bootstrap, subnets
+m_module_bootstrap_e810f1 --> m_call_module_vnet_module_11e9be: for_each, resource_group, sibling_prefixes
+m_module_rt_custom_b70113 --> m_module_vnet_824ad2: subnets
+m_module_rt_custom_b70113 --> m_call_module_vnet_module_11e9be: for_each, sibling_prefixes
+m_module_vnet_824ad2 --> m_module_monitor_ed04b5: vnet_id
+m_module_vnet_824ad2 --> m_module_peering_78f9e3: spoke
+m_module_vnet_824ad2 --> m_module_vm_0dd19e: subnet_id
+
+<!-- legend: ⚠️ changed in place · ⬜ unchanged · arrows = Terraform inputs between modules, not network connections -->

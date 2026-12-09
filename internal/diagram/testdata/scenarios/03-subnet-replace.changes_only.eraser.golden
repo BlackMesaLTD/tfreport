@@ -1,0 +1,53 @@
+// tfreport plan diagram (changes_only)
+direction right
+m_module_bootstrap_e810f1 [label: "bootstrap", icon: terraform, color: "#bdbdbd"]
+m_module_monitor_ed04b5 [label: "monitor", icon: terraform, color: "#bdbdbd"]
+m_module_peering_78f9e3 [label: "peering", icon: terraform, color: "#bdbdbd"]
+m_module_rt_custom_b70113 [label: "rt_custom", icon: terraform, color: "#bdbdbd"]
+m_module_vm_0dd19e [label: "🔁 vm · 3 instances", icon: terraform, color: "#c62828"] {
+  w_n_vm_managed_module_vm_app_ac3c96 [label: "🔁 app-01 · Linux VM linux_virtual_machine", color: "#c62828"] {
+    n_vm_managed_module_vm_app_ac3c96 [label: "Linux VM", icon: azure-virtual-machine, color: "#c62828"]
+  }
+  w_n_vm_managed_module_vm_app_e35eef [label: "🔁 app-02 · Linux VM linux_virtual_machine", color: "#c62828"] {
+    n_vm_managed_module_vm_app_e35eef [label: "Linux VM", icon: azure-virtual-machine, color: "#c62828"]
+  }
+  w_n_vm_managed_module_vm_app_5a3b82 [label: "🔁 app-01 · NIC network_interface", color: "#c62828"] {
+    n_vm_managed_module_vm_app_5a3b82 [label: "NIC", icon: azure-network-interfaces, color: "#c62828"]
+  }
+  w_n_vm_managed_module_vm_app_e6cb1b [label: "🔁 app-02 · NIC network_interface", color: "#c62828"] {
+    n_vm_managed_module_vm_app_e6cb1b [label: "NIC", icon: azure-network-interfaces, color: "#c62828"]
+  }
+  w_n_vm_managed_module_vm_app_3b001c [label: "🔁 app-01 · virtual machine data disk attachment virtual_machine_data_disk_attachment #0", color: "#c62828"] {
+    n_vm_managed_module_vm_app_3b001c [label: "virtual machine data disk attachment", icon: azure-disks, color: "#c62828"]
+  }
+}
+m_module_vnet_824ad2 [label: "🔁 vnet", icon: terraform, color: "#c62828"] {
+  w_n_vnet_managed_module_vnet_7cfa16 [label: "🔁 subnet subnet app", color: "#c62828"] {
+    n_vnet_managed_module_vnet_7cfa16 [label: "subnet", icon: azure-subnet, color: "#c62828"]
+  }
+  w_n_vnet_managed_module_vnet_edbc44 [label: "🔁 subnet network security group association subnet_network_security_group_association app", color: "#c62828"] {
+    n_vnet_managed_module_vnet_edbc44 [label: "subnet network security group association", icon: azure-network-security-groups, color: "#c62828"]
+  }
+  w_n_vnet_managed_module_vnet_ab570c [label: "🔁 subnet route table association subnet_route_table_association app", color: "#c62828"] {
+    n_vnet_managed_module_vnet_ab570c [label: "subnet route table association", icon: azure-route-tables, color: "#c62828"]
+  }
+  m_call_module_vnet_module_11e9be [label: "🔁 nsg · 3 instances", icon: terraform, color: "#c62828"] {
+    w_n_vnet_managed_module_vnet_cb9c54 [label: "🔁 app · NSG network_security_group", color: "#c62828"] {
+      n_vnet_managed_module_vnet_cb9c54 [label: "NSG", icon: azure-network-security-groups, color: "#c62828"]
+    }
+    w_n_vnet_replace_managed_azu_492534 [label: "🔁 4 NSG rules", color: "#c62828"] {
+      n_vnet_replace_managed_azu_492534 [label: "NSG rules", icon: azure-network-security-groups, color: "#c62828"]
+    }
+  }
+}
+m_module_bootstrap_e810f1 --> m_module_rt_custom_b70113: resource_group
+m_module_bootstrap_e810f1 --> m_module_vm_0dd19e: resource_group
+m_module_bootstrap_e810f1 --> m_module_vnet_824ad2: bootstrap, subnets
+m_module_bootstrap_e810f1 --> m_call_module_vnet_module_11e9be: for_each, resource_group, sibling_prefixes
+m_module_rt_custom_b70113 --> m_module_vnet_824ad2: subnets
+m_module_rt_custom_b70113 --> m_call_module_vnet_module_11e9be: for_each, sibling_prefixes
+m_module_vnet_824ad2 --> m_module_monitor_ed04b5: vnet_id
+m_module_vnet_824ad2 --> m_module_peering_78f9e3: spoke
+m_module_vnet_824ad2 --> m_module_vm_0dd19e: subnet_id
+
+<!-- legend: 🔁 destroyed and recreated · ⬜ unchanged · arrows = Terraform inputs between modules, not network connections -->

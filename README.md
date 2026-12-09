@@ -89,6 +89,8 @@ The `tfreport-from-plan` wrapper is a short shell script — if you go the `go i
 | `github-step-summary` | Nested collapsible sections for GitHub Actions summary |
 | `json` | Structured JSON for programmatic consumption (canonical interchange format; carries a `schema_version` — `--report-file` warns when a report comes from a newer tfreport) |
 | `labels` | Manifest of GitHub PR labels to reconcile (consumed by `scripts/gh_api.py --labels` or the `tfreport-labels` composite action) |
+| `eraser` | Plan diagram as raw [Eraser](https://www.eraser.io) diagram code — cloud icons; see [Plan diagrams](#plan-diagrams) |
+| `mermaid` | Plan diagram as raw Mermaid code (renders natively on GitHub, no icons) |
 
 Every non-JSON target is composed from user-overridable Go templates. Filter sections, replace the template inline, or point at a file. See [docs/output-templates.md](docs/output-templates.md) for the block catalog.
 
@@ -123,6 +125,85 @@ In CI, the `.github/action/labels` composite action wires this together:
 Two layers of test coverage live alongside this:
 - **Offline stub**: `scripts/test_gh_api_e2e.py` runs in `make test-py`, validates the wire contract end-to-end against a stdlib `http.server` stub. No secrets, no network.
 - **Live workflow**: `.github/workflows/labels-e2e.yml` runs against real GitHub on PRs that touch label-management code (paths-filtered) or via `workflow_dispatch`. Creates a unique `live-e2e-pr-<num>` label, verifies attachment + marker description, applies an empty manifest, verifies removal, and cleans up in an `always()` step.
+
+## Plan diagrams
+
+tfreport can draw the plan: **module calls as containers** (inner module
+calls nested inside their parent), the **links
+between modules** (labelled with the input that carries the value — e.g.
+`rg_name` from a bootstrap module into a virtual-network module), and
+**resources coloured by change** — the same vocabulary as the tables
+(✅ new · ⚠️ changed in place · ❗ removed · 🔁 destroyed and recreated ·
+📤 no longer managed · 📥 brought under Terraform · ↪️ renamed in Terraform
+only · ⬜ unchanged). Every changed module and resource leads its title with
+that emoji (`⚠️📥 key vault` = imported and changed), so the change reads
+without colour; both formats use the same hex colours.
+
+Three views:
+
+| View | Shows |
+|---|---|
+| `changes_only` (default) | Modules with changes and their changed resources, plus linked unchanged modules as grey stubs for context |
+| `in_context` | Every module; modules with changes open up, unchanged resources shown as grey counts |
+| `overview` | One box per module and the links between them |
+
+Two formats, one model:
+
+- **Eraser** (primary) — [eraser.io](https://www.eraser.io) diagram code where
+  every resource carries the icon of its type (`azurerm_virtual_network` →
+  `azure-virtual-networks`). Icons come from the provider's built-in preset
+  automatically — 39 azurerm types today — and can be added or overridden per
+  type in config. The
+  [`tfreport-diagram`](.github/action/diagram/action.yml) composite action
+  renders it through the Eraser API — PNG as a workflow artifact and/or an
+  editable Eraser file linked from the PR. The API needs a paid Eraser plan
+  (about $0.20 per render).
+- **Mermaid** (open-source fallback) — renders inline in PR bodies,
+  comments and step summaries with no account. GitHub's Mermaid has **no
+  icon support**, so nodes carry text labels.
+
+Turn the diagram section of the default templates on, or call the block
+yourself:
+
+```yaml
+output:
+  diagram:
+    enabled: true           # default templates draw a diagram (off by default)
+    view: changes_only      # overview | in_context | changes_only
+```
+
+```bash
+tfreport --plan-file plan.json --target eraser > plan.eraser          # raw Eraser code
+tfreport --plan-file plan.json --target mermaid --diagram-view overview
+```
+
+Links come from the plan's `configuration` block, so diagrams need a plan
+exported with `terraform show -json` and — for `--report-file` input — a
+report from tfreport ≥ v0.6 (schema 3). Modules that leave Terraform
+(deleted, or `removed {}`) have no configuration and are drawn in a
+"Leaving Terraform" group. For an **architecture** picture (resource group →
+VNet → subnet) rather than a change picture, run
+[Terravision](https://github.com/patrickchugh/terravision) as a separate
+CI step. Block reference: [`diagram`](docs/blocks.md#diagram).
+
+### Trying it locally
+
+`scripts/diagram_demo.py` draws every fixture in every view, in both
+formats — the same script the Diagrams workflow runs:
+
+```bash
+go build -o tfreport ./cmd/tfreport
+python3 scripts/diagram_demo.py --out out/diagrams --summary out/diagrams.md
+ERASER_API_TOKEN=… python3 scripts/diagram_demo.py --format eraser --render png   # PNGs, nothing published
+```
+
+Fixtures: `testdata/diagram_azure_plan.json` (every change type) and the
+scenarios under `testdata/diagram/scenarios/` — real Terraform plans of one
+nested spoke estate (`testdata/diagram/estate/`), one change each: an NSG
+rule edit, a subnet resize, a subnet replacement that cascades to its VMs,
+a new workload, and an adopt-and-refactor (forget, move, import, delete).
+Regenerate them with `scripts/gen_diagram_scenarios.py` (needs `terraform`,
+no provider or credentials); never hand-edit `plan.json` / `plan.txt`.
 
 ## Example Output
 
@@ -365,6 +446,7 @@ Flags:
                                  When set, preserve regions carry prior content forward.
                                  Use `-` for stdin. See docs/state-preservation.md.
   -c, --config string            path to .tfreport.yml config file
+      --diagram-view string      plan diagram view for this run: overview, in_context or changes_only
       --include-noop             keep plain no-ops (resources with nothing to change); excluded by default
       --changed-only             deprecated: no-op exclusion is now the default; accepted, does nothing, warns
   -q, --quiet                    suppress non-essential output (the stderr summary line)

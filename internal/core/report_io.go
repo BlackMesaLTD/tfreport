@@ -7,10 +7,13 @@ import "encoding/json"
 //	1 — no schema_version field (tfreport ≤ v0.4.x)
 //	2 — adds per-resource actions / previous_address / import_id and the
 //	    "forget" action
+//	3 — adds the module `topology` (plan diagrams) and per-resource
+//	    mode / deposed. Written only when a topology is present; a report
+//	    without one is still written as 2.
 //
 // A report with a higher version was written by a newer tfreport and may
 // carry actions this build doesn't understand; callers should warn.
-const ReportSchemaVersion = 2
+const ReportSchemaVersion = 3
 
 // reportJSON is the complete serializable form of a Report.
 // This is the canonical tfreport interchange format.
@@ -27,6 +30,7 @@ type reportJSON struct {
 	RuleDiffs      map[string]string `json:"rule_diffs,omitempty"`
 	DisplayNames   map[string]string `json:"display_names,omitempty"`
 	Custom         map[string]string `json:"custom,omitempty"`
+	Topology       *Topology         `json:"topology,omitempty"`
 }
 
 type keyChangeJSON struct {
@@ -45,6 +49,8 @@ type moduleGroupJSON struct {
 type resourceJSON struct {
 	Address           string            `json:"address"`
 	ModulePath        string            `json:"module_path"`
+	Mode              string            `json:"mode,omitempty"`
+	Deposed           string            `json:"deposed,omitempty"`
 	ResourceType      string            `json:"resource_type"`
 	ResourceName      string            `json:"resource_name"`
 	Action            string            `json:"action"`
@@ -68,7 +74,7 @@ type changedAttrJSON struct {
 // MarshalReport serializes a Report to JSON.
 func MarshalReport(r *Report) ([]byte, error) {
 	jr := reportJSON{
-		SchemaVersion:  ReportSchemaVersion,
+		SchemaVersion:  2,
 		Label:          r.Label,
 		TotalResources: r.TotalResources,
 		ActionCounts:   stringifyActionCounts(r.ActionCounts),
@@ -80,6 +86,10 @@ func MarshalReport(r *Report) ([]byte, error) {
 		DisplayNames:   r.DisplayNames,
 		Custom:         r.Custom,
 		ModuleGroups:   make([]moduleGroupJSON, len(r.ModuleGroups)),
+		Topology:       r.Topology,
+	}
+	if r.Topology != nil {
+		jr.SchemaVersion = ReportSchemaVersion
 	}
 
 	for i, mg := range r.ModuleGroups {
@@ -122,6 +132,7 @@ func UnmarshalReport(data []byte) (*Report, error) {
 		RuleDiffs:      jr.RuleDiffs,
 		DisplayNames:   jr.DisplayNames,
 		Custom:         jr.Custom,
+		Topology:       jr.Topology,
 		ModuleGroups:   make([]ModuleGroup, len(jr.ModuleGroups)),
 	}
 
@@ -154,6 +165,8 @@ func marshalResource(rc ResourceChange) resourceJSON {
 	jr := resourceJSON{
 		Address:      rc.Address,
 		ModulePath:   rc.ModulePath,
+		Mode:         rc.Mode,
+		Deposed:      rc.DeposedKey,
 		ResourceType: rc.ResourceType,
 		ResourceName: rc.ResourceName,
 		Action:       string(rc.Action),
@@ -181,6 +194,8 @@ func unmarshalResource(jr resourceJSON) ResourceChange {
 	rc := ResourceChange{
 		Address:      jr.Address,
 		ModulePath:   jr.ModulePath,
+		Mode:         jr.Mode,
+		DeposedKey:   jr.Deposed,
 		ResourceType: jr.ResourceType,
 		ResourceName: jr.ResourceName,
 		Action:       Action(jr.Action),

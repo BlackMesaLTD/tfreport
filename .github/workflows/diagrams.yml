@@ -1,0 +1,127 @@
+name: Diagrams
+
+# End-to-end renderer checks for plan diagrams — one job per format, at
+# parity: both run scripts/diagram_demo.py over the SAME fixtures and views
+# with the same checks, and both write every diagram into the step summary,
+# one collapsed <details> per view under a heading per fixture.
+#
+# Fixtures:
+#   testdata/diagram_azure_plan.json      kitchen sink — every change type
+#   testdata/diagram/scenarios/*/plan.json nested spoke estate, one change
+#                                          each (scripts/gen_diagram_scenarios.py)
+# Views: overview, in_context, changes_only.
+#
+#   Mermaid — inline in the step summary, and validated with mermaid-cli
+#             (headless Chrome); any parse/render error fails the job.
+#   Eraser  — rendered through the Eraser API: image + editable file per
+#             diagram, PNGs uploaded as an artifact. Needs ERASER_API_TOKEN;
+#             without it (forks) the job still checks and summarises the
+#             Eraser code, and renders nothing. ~$0.20 per render: 6 fixtures
+#             × 3 views = 18 renders (~$3.60) per run, so the workflow only
+#             runs when diagram code, the icon table or a fixture changes.
+#             Image URLs are public — fine for these synthetic fixtures.
+
+on:
+  pull_request:
+    paths:
+      - "internal/diagram/**"
+      - "internal/formatter/blocks/diagram*.go"
+      - "internal/formatter/templates/eraser*.tmpl"
+      - "internal/formatter/templates/mermaid*.tmpl"
+      - "internal/core/topology*.go"
+      - "internal/core/actions.go"
+      - "internal/presets/builtin/**"
+      - "testdata/diagram/**"
+      - "testdata/diagram_plan.*"
+      - "testdata/diagram_azure_plan.*"
+      - "scripts/gen-diagram-fixture.sh"
+      - "scripts/eraser_render.py"
+      - "scripts/diagram_demo.py"
+      - "scripts/gen_diagram_scenarios.py"
+      - ".github/action/diagram/**"
+      - ".github/workflows/diagrams.yml"
+  push:
+    branches: [main]
+    paths:
+      - "internal/diagram/**"
+      - "internal/formatter/blocks/diagram*.go"
+      - "internal/formatter/templates/eraser*.tmpl"
+      - "internal/formatter/templates/mermaid*.tmpl"
+      - "internal/core/topology*.go"
+      - "internal/core/actions.go"
+      - "internal/presets/builtin/**"
+      - "testdata/diagram/**"
+      - "testdata/diagram_plan.*"
+      - "testdata/diagram_azure_plan.*"
+      - "scripts/gen-diagram-fixture.sh"
+      - "scripts/eraser_render.py"
+      - "scripts/diagram_demo.py"
+      - "scripts/gen_diagram_scenarios.py"
+      - ".github/action/diagram/**"
+      - ".github/workflows/diagrams.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: diagrams-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mermaid:
+    name: Diagrams / Mermaid render
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - name: Build
+        run: go build -o tfreport ./cmd/tfreport
+      - name: Render every fixture and view into the step summary
+        run: python3 scripts/diagram_demo.py --format mermaid --out out/diagrams --summary "$GITHUB_STEP_SUMMARY"
+      - name: Validate with mermaid-cli
+        run: |
+          echo '{"args":["--no-sandbox"]}' > out/puppeteer.json
+          for f in out/diagrams/*/*.mmd; do
+            npx -y @mermaid-js/mermaid-cli@11 -q -p out/puppeteer.json -i "$f" -o "${f%.mmd}.svg"
+            [ -s "${f%.mmd}.svg" ] || { echo "::error::mermaid-cli produced no SVG for $f"; exit 1; }
+          done
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: diagrams-mermaid
+          path: out/
+          if-no-files-found: ignore
+
+  eraser:
+    name: Diagrams / Eraser render
+    runs-on: ubuntu-latest
+    env:
+      ERASER_API_TOKEN: ${{ secrets.ERASER_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Build
+        run: go build -o tfreport ./cmd/tfreport
+      - name: Render every fixture and view into the step summary
+        run: |
+          render=public
+          if [ -z "$ERASER_API_TOKEN" ]; then
+            echo "::notice::ERASER_API_TOKEN is not available (fork or unset) — Eraser code checked, not rendered"
+            render=none
+          fi
+          python3 scripts/diagram_demo.py --format eraser --render "$render" --run-label "${GITHUB_SHA::7}" \
+            --out out/diagrams --summary "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: diagrams-eraser
+          path: out/
+          if-no-files-found: ignore

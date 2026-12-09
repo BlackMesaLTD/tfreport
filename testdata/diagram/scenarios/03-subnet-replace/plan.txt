@@ -1,0 +1,154 @@
+
+Terraform used the selected providers to generate the following execution
+plan. Resource actions are indicated with the following symbols:
+-/+ destroy and then create replacement
+
+Terraform will perform the following actions:
+
+  # module.vm["app-01"].azurerm_linux_virtual_machine.linux_virtual_machine must be replaced
+-/+ resource "azurerm_linux_virtual_machine" "linux_virtual_machine" {
+      ~ id               = "id-0036" -> (known after apply)
+      ~ output           = {
+          - name           = "app-01"
+          - resource_group = "rg-spoke1-main"
+          - size           = "Standard_D2s_v5"
+        } -> (known after apply)
+      ~ triggers_replace = "id-0037" -> (known after apply) # forces replacement
+        # (1 unchanged attribute hidden)
+    }
+
+  # module.vm["app-01"].azurerm_network_interface.network_interface must be replaced
+-/+ resource "azurerm_network_interface" "network_interface" {
+      ~ id               = "id-0037" -> (known after apply)
+      ~ output           = {
+          - public_ip = null
+        } -> (known after apply)
+      ~ triggers_replace = "id-0038" -> (known after apply) # forces replacement
+        # (1 unchanged attribute hidden)
+    }
+
+  # module.vm["app-01"].azurerm_virtual_machine_data_disk_attachment.virtual_machine_data_disk_attachment[0] must be replaced
+-/+ resource "azurerm_virtual_machine_data_disk_attachment" "virtual_machine_data_disk_attachment" {
+      ~ id               = "id-0039" -> (known after apply)
+      ~ triggers_replace = [
+          ~ "id-0036" -> (known after apply),
+            "id-0016",
+        ]
+    }
+
+  # module.vm["app-02"].azurerm_linux_virtual_machine.linux_virtual_machine must be replaced
+-/+ resource "azurerm_linux_virtual_machine" "linux_virtual_machine" {
+      ~ id               = "id-0040" -> (known after apply)
+      ~ output           = {
+          - name           = "app-02"
+          - resource_group = "rg-spoke1-main"
+          - size           = "Standard_D2s_v5"
+        } -> (known after apply)
+      ~ triggers_replace = "id-0041" -> (known after apply) # forces replacement
+        # (1 unchanged attribute hidden)
+    }
+
+  # module.vm["app-02"].azurerm_network_interface.network_interface must be replaced
+-/+ resource "azurerm_network_interface" "network_interface" {
+      ~ id               = "id-0041" -> (known after apply)
+      ~ output           = {
+          - public_ip = null
+        } -> (known after apply)
+      ~ triggers_replace = "id-0038" -> (known after apply) # forces replacement
+        # (1 unchanged attribute hidden)
+    }
+
+  # module.vnet.azurerm_subnet.subnet["app"] must be replaced
+-/+ resource "azurerm_subnet" "subnet" {
+      ~ id               = "id-0038" -> (known after apply)
+      ~ output           = {
+          - prefix = "10.0.0.0/26"
+        } -> (known after apply)
+      ~ triggers_replace = {
+          ~ name = "snet-app" -> "snet-application"
+            # (1 unchanged attribute hidden)
+        }
+        # (1 unchanged attribute hidden)
+    }
+
+  # module.vnet.azurerm_subnet_network_security_group_association.subnet_network_security_group_association["app"] must be replaced
+-/+ resource "azurerm_subnet_network_security_group_association" "subnet_network_security_group_association" {
+      ~ id               = "id-0042" -> (known after apply)
+      ~ triggers_replace = [
+          ~ "id-0038" -> (known after apply),
+          ~ "id-0043" -> (known after apply),
+        ]
+    }
+
+  # module.vnet.azurerm_subnet_route_table_association.subnet_route_table_association["app"] must be replaced
+-/+ resource "azurerm_subnet_route_table_association" "subnet_route_table_association" {
+      ~ id               = "id-0044" -> (known after apply)
+      ~ output           = {
+          - route_table = "id-0007"
+        } -> (known after apply)
+      ~ triggers_replace = [
+          ~ "id-0038" -> (known after apply),
+        ]
+        # (1 unchanged attribute hidden)
+    }
+
+  # module.vnet.module.nsg["app"].azurerm_network_security_rule.extra["https"] must be replaced
+-/+ resource "azurerm_network_security_rule" "extra" {
+      ~ id               = "id-0045" -> (known after apply)
+      ~ output           = {
+          - destination = "10.0.0.0/26"
+          - port        = "443"
+          - priority    = 200
+          - source      = "10.10.0.0/16"
+        } -> (known after apply)
+      ~ triggers_replace = "id-0043" -> (known after apply) # forces replacement
+        # (1 unchanged attribute hidden)
+    }
+
+  # module.vnet.module.nsg["app"].azurerm_network_security_rule.inter["data"] must be replaced
+-/+ resource "azurerm_network_security_rule" "inter" {
+      ~ id               = "id-0046" -> (known after apply)
+      ~ output           = {
+          - destination = "10.0.0.0/26"
+          - priority    = 110
+          - source      = "10.0.1.0/26"
+        } -> (known after apply)
+      ~ triggers_replace = "id-0043" -> (known after apply) # forces replacement
+        # (1 unchanged attribute hidden)
+    }
+
+  # module.vnet.module.nsg["app"].azurerm_network_security_rule.inter["web"] must be replaced
+-/+ resource "azurerm_network_security_rule" "inter" {
+      ~ id               = "id-0047" -> (known after apply)
+      ~ output           = {
+          - destination = "10.0.0.0/26"
+          - priority    = 110
+          - source      = "10.0.2.0/26"
+        } -> (known after apply)
+      ~ triggers_replace = "id-0043" -> (known after apply) # forces replacement
+        # (1 unchanged attribute hidden)
+    }
+
+  # module.vnet.module.nsg["app"].azurerm_network_security_rule.intra must be replaced
+-/+ resource "azurerm_network_security_rule" "intra" {
+      ~ id               = "id-0048" -> (known after apply)
+      ~ output           = {
+          - destination = "10.0.0.0/26"
+          - priority    = 100
+          - source      = "10.0.0.0/26"
+        } -> (known after apply)
+      ~ triggers_replace = "id-0043" -> (known after apply) # forces replacement
+        # (1 unchanged attribute hidden)
+    }
+
+  # module.vnet.module.nsg["app"].azurerm_network_security_group.network_security_group must be replaced
+-/+ resource "azurerm_network_security_group" "network_security_group" {
+      ~ id               = "id-0043" -> (known after apply)
+      ~ output           = {
+          - resource_group = "rg-spoke1-nsg"
+        } -> (known after apply)
+      ~ triggers_replace = "nsg-snet-app" -> "nsg-snet-application"
+        # (1 unchanged attribute hidden)
+    }
+
+Plan: 13 to add, 0 to change, 13 to destroy.

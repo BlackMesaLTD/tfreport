@@ -65,6 +65,13 @@ type BlockContext struct {
 	// (pointer) so multiple text_plan calls in a single template draw from
 	// the same pool. nil means unlimited (blocks should guard).
 	TextBudget *TextPlanBudget
+	// DiagramBudget is the shared per-document diagram character budget
+	// (see DiagramBudgetFor). nil = only the per-diagram cap applies.
+	DiagramBudget *TextPlanBudget
+	// ResourceIcons maps resource type → Eraser icon (presets + config).
+	ResourceIcons map[string]string
+	// ModuleTypeIcons maps module type → Eraser icon (config module_types).
+	ModuleTypeIcons map[string]string
 
 	// ConfigDir is the directory of the resolved .tfreport.yml. Used by
 	// {{ include }} to sandbox relative paths.
@@ -116,6 +123,8 @@ type OutputOptions struct {
 	// Per-block `collapse` / `context` args override both.
 	CollapseUnchanged bool
 	UnchangedContext  int
+	// Diagram is the resolved output.diagram config.
+	Diagram DiagramOptions
 }
 
 // TextPlanBudget is a mutable byte-budget shared across all text_plan block

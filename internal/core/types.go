@@ -54,6 +54,8 @@ const SensitiveMask = "(sensitive)"
 type ResourceChange struct {
 	Address           string
 	ModulePath        string // extracted from address (e.g., "module.virtual_network")
+	Mode              string // "managed" or "data" (plan JSON mode; "" in reports exported before schema v3)
+	DeposedKey        string // set for a deposed object (create_before_destroy leftover); shares Address with the current object
 	ResourceType      string
 	ResourceName      string
 	ProviderName      string
@@ -125,6 +127,11 @@ type Report struct {
 	// loaded from (0 for in-memory reports built from a plan). See
 	// ReportSchemaVersion.
 	SchemaVersion int
+	// Topology is the module structure and module→module links, captured
+	// from the plan's configuration before the no-op filter. Feeds plan
+	// diagrams. nil for reports loaded from JSON exported before schema v3.
+	Topology *Topology
+
 	// PlainNoOpsDropped counts resources removed by the plain no-op filter
 	// while building this report. In-memory only (diagnostics); 0 for
 	// reports loaded from JSON.

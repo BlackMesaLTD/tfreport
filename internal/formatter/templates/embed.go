@@ -33,6 +33,18 @@ var githubStepSummary string
 //go:embed github-step-summary.multi.tmpl
 var githubStepSummaryMulti string
 
+//go:embed eraser.tmpl
+var eraserTmpl string
+
+//go:embed eraser.multi.tmpl
+var eraserMulti string
+
+//go:embed mermaid.tmpl
+var mermaidTmpl string
+
+//go:embed mermaid.multi.tmpl
+var mermaidMulti string
+
 // Default returns the embedded default template for the given target. If
 // multi is true, the multi-report variant is returned when one exists;
 // otherwise the single-report template is returned (it's callers'
@@ -48,6 +60,10 @@ func Default(target string, multi bool) string {
 			return githubPRCommentMulti
 		case "github-step-summary":
 			return githubStepSummaryMulti
+		case "eraser":
+			return eraserMulti
+		case "mermaid":
+			return mermaidMulti
 		}
 	}
 	switch target {
@@ -59,6 +75,10 @@ func Default(target string, multi bool) string {
 		return githubPRComment
 	case "github-step-summary":
 		return githubStepSummary
+	case "eraser":
+		return eraserTmpl
+	case "mermaid":
+		return mermaidTmpl
 	}
 	return ""
 }

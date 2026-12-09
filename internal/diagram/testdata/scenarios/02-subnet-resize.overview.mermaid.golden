@@ -1,0 +1,25 @@
+flowchart LR
+  m_module_bootstrap_e810f1["bootstrap"]:::unchanged
+  m_module_monitor_ed04b5["monitor"]:::unchanged
+  m_module_peering_78f9e3["peering"]:::unchanged
+  m_module_rt_custom_b70113["rt_custom"]:::unchanged
+  m_module_vm_0dd19e["vm · 3 instances"]:::unchanged
+  m_module_vnet_824ad2["⚠️ vnet"]:::update
+  m_module_bootstrap_e810f1 -.->|resource_group| m_module_rt_custom_b70113
+  m_module_bootstrap_e810f1 -.->|resource_group| m_module_vm_0dd19e
+  m_module_bootstrap_e810f1 -.->|bootstrap, subnets| m_module_vnet_824ad2
+  m_module_rt_custom_b70113 -.->|subnets| m_module_vnet_824ad2
+  m_module_vnet_824ad2 -.->|vnet_id| m_module_monitor_ed04b5
+  m_module_vnet_824ad2 -.->|spoke| m_module_peering_78f9e3
+  m_module_vnet_824ad2 -.->|subnet_id| m_module_vm_0dd19e
+  classDef replace fill:#fbd5d5,stroke:#c62828,color:#000,stroke-dasharray:5 3
+  classDef delete fill:#fbd5d5,stroke:#c62828,color:#000
+  classDef update fill:#fff3c4,stroke:#b58900,color:#000
+  classDef create fill:#d4f8d4,stroke:#2e7d32,color:#000
+  classDef forget fill:#ead7c3,stroke:#6d4c41,color:#000,stroke-dasharray:5 3
+  classDef import fill:#e3d7f7,stroke:#6a1b9a,color:#000
+  classDef move fill:#d6e8fb,stroke:#1565c0,color:#000
+  classDef unchanged fill:#f5f5f5,stroke:#bdbdbd,color:#000
+  classDef stub fill:#f5f5f5,stroke:#bdbdbd,color:#616161,stroke-dasharray:3 3
+
+<!-- legend: ⚠️ changed in place · ⬜ unchanged · arrows = Terraform inputs between modules, not network connections -->

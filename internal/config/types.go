@@ -14,12 +14,68 @@ type Config struct {
 	GlobalAttributes       map[string]AttributeConfig `yaml:"global_attributes"`
 	Resources              map[string]ResourceConfig  `yaml:"resources"`
 	ImpactDefaults         map[string]string          `yaml:"impact_defaults"`
-	Output                 OutputConfig               `yaml:"output"`
+	// ModuleTypes holds per-module-TYPE settings (type = last segment of the
+	// module source, e.g. "virtual_network"). Distinct from Modules, which
+	// is keyed by module call name.
+	ModuleTypes map[string]ModuleTypeConfig `yaml:"module_types"`
+	Output      OutputConfig                `yaml:"output"`
+}
+
+// ModuleTypeConfig provides per-module-type settings.
+type ModuleTypeConfig struct {
+	Icon IconConfig `yaml:"icon,omitempty"`
+}
+
+// IconConfig names the icon each diagram renderer draws.
+type IconConfig struct {
+	Eraser string `yaml:"eraser,omitempty"`
+}
+
+// DiagramConfig controls plan diagrams (the `diagram` block and the
+// default templates' diagram section). Pointer / empty fields mean
+// "not set" so per-target overrides can inherit.
+type DiagramConfig struct {
+	// Enabled turns on the default templates' diagram section. Explicit
+	// {{ diagram }} calls in custom templates render regardless.
+	Enabled            *bool  `yaml:"enabled,omitempty"`
+	View               string `yaml:"view,omitempty"`   // overview | in_context | changes_only
+	Format             string `yaml:"format,omitempty"` // mermaid | eraser
+	Direction          string `yaml:"direction,omitempty"`
+	GroupSameTypeAbove *int   `yaml:"group_same_type_above,omitempty"`
+	Neighbors          *bool  `yaml:"neighbors,omitempty"`
+	Imports            string `yaml:"imports,omitempty"` // grouped | each | hidden
+}
+
+// merge overlays the set fields of o onto d.
+func (d DiagramConfig) merge(o DiagramConfig) DiagramConfig {
+	if o.Enabled != nil {
+		d.Enabled = o.Enabled
+	}
+	if o.View != "" {
+		d.View = o.View
+	}
+	if o.Format != "" {
+		d.Format = o.Format
+	}
+	if o.Direction != "" {
+		d.Direction = o.Direction
+	}
+	if o.GroupSameTypeAbove != nil {
+		d.GroupSameTypeAbove = o.GroupSameTypeAbove
+	}
+	if o.Neighbors != nil {
+		d.Neighbors = o.Neighbors
+	}
+	if o.Imports != "" {
+		d.Imports = o.Imports
+	}
+	return d
 }
 
 // ResourceConfig provides per-resource-type overrides.
 type ResourceConfig struct {
 	DisplayName string                     `yaml:"display_name,omitempty"`
+	Icon        IconConfig                 `yaml:"icon,omitempty"`
 	Attributes  map[string]AttributeConfig `yaml:"attributes,omitempty"`
 }
 
@@ -56,6 +112,7 @@ type OutputConfig struct {
 	// prior body was supplied. True: hard-fail with exit 1 so CI can gate on
 	// corruption.
 	PreserveStrict bool                    `yaml:"preserve_strict"`
+	Diagram        DiagramConfig           `yaml:"diagram"`
 	Targets        map[string]TargetConfig `yaml:"targets"`
 }
 
@@ -81,6 +138,8 @@ type TargetConfig struct {
 	ChangedAttrsDisplay   string `yaml:"changed_attrs_display,omitempty"`
 	CollapseUnchanged     *bool  `yaml:"collapse_unchanged,omitempty"`
 	UnchangedContext      *int   `yaml:"unchanged_context,omitempty"`
+	// Diagram overrides output.diagram for this target, field by field.
+	Diagram *DiagramConfig `yaml:"diagram,omitempty"`
 }
 
 // SectionsConfig enables the simple "toggle sections on/off" mode against
@@ -161,6 +220,31 @@ func (c Config) EffectiveOutput(target string) OutputConfig {
 	}
 	if tc.UnchangedContext != nil {
 		out.UnchangedContext = *tc.UnchangedContext
+	}
+	if tc.Diagram != nil {
+		out.Diagram = out.Diagram.merge(*tc.Diagram)
+	}
+	return out
+}
+
+// ResourceEraserIcons returns resources.<type>.icon.eraser overrides.
+func (c Config) ResourceEraserIcons() map[string]string {
+	out := map[string]string{}
+	for t, rc := range c.Resources {
+		if rc.Icon.Eraser != "" {
+			out[t] = rc.Icon.Eraser
+		}
+	}
+	return out
+}
+
+// ModuleTypeEraserIcons returns module_types.<type>.icon.eraser values.
+func (c Config) ModuleTypeEraserIcons() map[string]string {
+	out := map[string]string{}
+	for t, mc := range c.ModuleTypes {
+		if mc.Icon.Eraser != "" {
+			out[t] = mc.Icon.Eraser
+		}
 	}
 	return out
 }

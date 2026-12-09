@@ -1,0 +1,148 @@
+name: tfreport-diagram
+description: Render tfreport plan diagrams through the Eraser API — PNGs as a workflow artifact and/or editable Eraser files linked from the PR
+author: Black Mesa Ltd
+
+# Eraser delivery for plan diagrams. For each report (one per subscription /
+# account) with something to draw:
+#   1. `tfreport --target eraser` produces the Eraser diagram code.
+#   2. scripts/eraser_render.py sends it to the Eraser API:
+#        png: "true"          → PNG saved to output-dir (streamed, never an
+#                               expiring image URL) and uploaded as an artifact
+#        create-file: "true"  → an editable Eraser file is created; its link
+#                               is returned in the `links` output (markdown)
+# Code is always written next to the PNGs, so a run without a token (forks)
+# still leaves pasteable Eraser code.
+#
+# Cost: Eraser bills ~$0.20 per render on paid plans (render/elements), and
+# png + create-file are two renders per report. Call this once per PR run
+# from the aggregated reports — not from every matrix leg — and gate it if
+# needed (e.g. `if: contains(github.event.pull_request.labels.*.name, 'diagram-render')`).
+# Reports with nothing to draw are skipped and cost nothing.
+
+inputs:
+  version:
+    description: "tfreport version to install: a release tag, \"latest\", or \"source\" (build from this action's checkout; needs Go)"
+    required: false
+    default: "latest"
+  report-files:
+    description: "Newline-delimited paths to tfreport JSON reports (from the prepare / download actions)."
+    required: true
+  eraser-token:
+    description: "Eraser API token (pass a secret). Empty = write the Eraser code only, render nothing."
+    required: false
+    default: ""
+  config:
+    description: "Path to .tfreport.yml (icons, display names, output.diagram)."
+    required: false
+    default: ""
+  view:
+    description: "Diagram view: overview, in_context or changes_only. Empty = output.diagram.view from config (default changes_only)."
+    required: false
+    default: ""
+  png:
+    description: "\"true\" to render PNGs and upload them as a workflow artifact."
+    required: false
+    default: "true"
+  create-file:
+    description: "\"true\" to create an editable Eraser file per report and return the links."
+    required: false
+    default: "false"
+  theme:
+    description: "Eraser theme: light or dark."
+    required: false
+    default: "light"
+  output-dir:
+    description: "Where to write .eraser code and .png files. Empty = $RUNNER_TEMP/tfreport-diagrams."
+    required: false
+    default: ""
+  artifact-name:
+    description: "Name of the uploaded artifact (png: \"true\")."
+    required: false
+    default: "tfreport-diagrams"
+
+outputs:
+  links:
+    description: "Markdown list of Eraser file links, one per report (create-file: \"true\")."
+    value: ${{ steps.render.outputs.links }}
+  output-dir:
+    description: "Directory holding the .eraser code and .png files."
+    value: ${{ steps.render.outputs.output_dir }}
+  rendered:
+    description: "Number of reports rendered through the API."
+    value: ${{ steps.render.outputs.rendered }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install tfreport
+      shell: bash
+      env:
+        TFREPORT_VERSION: ${{ inputs.version }}
+        GITHUB_TOKEN: ${{ github.token }}
+      run: bash "$GITHUB_ACTION_PATH/../../../scripts/install-tfreport.sh"
+
+    - name: Render diagrams
+      id: render
+      shell: bash
+      env:
+        INPUT_REPORT_FILES: ${{ inputs.report-files }}
+        INPUT_CONFIG: ${{ inputs.config }}
+        INPUT_VIEW: ${{ inputs.view }}
+        INPUT_PNG: ${{ inputs.png }}
+        INPUT_CREATE_FILE: ${{ inputs.create-file }}
+        INPUT_THEME: ${{ inputs.theme }}
+        INPUT_OUTPUT_DIR: ${{ inputs.output-dir }}
+        ERASER_API_TOKEN: ${{ inputs.eraser-token }}
+      run: |
+        set -euo pipefail
+        OUT="${INPUT_OUTPUT_DIR:-${RUNNER_TEMP:-/tmp}/tfreport-diagrams}"
+        mkdir -p "$OUT"
+        SCRIPT="$GITHUB_ACTION_PATH/../../../scripts/eraser_render.py"
+
+        BASE=(-q --target eraser)
+        [ -n "$INPUT_CONFIG" ] && BASE+=(--config "$INPUT_CONFIG")
+        [ -n "$INPUT_VIEW" ] && BASE+=(--diagram-view "$INPUT_VIEW")
+
+        links=""
+        rendered=0
+        while IFS= read -r report; do
+          [ -z "$report" ] && continue
+          label=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("label") or "default")' "$report")
+          name=$(printf '%s' "$label" | tr '[:upper:]' '[:lower:]' | sed 's|[^a-z0-9._-]|-|g')
+          code="$OUT/$name.eraser"
+          tfreport "${BASE[@]}" --report-file "$report" > "$code"
+          if ! grep -q "[^[:space:]]" "$code"; then
+            echo "tfreport-diagram: $label — nothing to draw, skipped"
+            rm -f "$code"
+            continue
+          fi
+          if [ -z "$ERASER_API_TOKEN" ]; then
+            echo "tfreport-diagram: $label — wrote $code (no eraser-token: not rendered)"
+            continue
+          fi
+          if [ "$INPUT_PNG" = "true" ]; then
+            python3 "$SCRIPT" render --code "$code" --png "$OUT/$name.png" --theme "$INPUT_THEME"
+          fi
+          if [ "$INPUT_CREATE_FILE" = "true" ]; then
+            link=$(python3 "$SCRIPT" render --code "$code" --create-file "tfreport — $label" --theme "$INPUT_THEME")
+            links+="- [$label]($link)"$'\n'
+          fi
+          rendered=$((rendered + 1))
+        done <<< "$INPUT_REPORT_FILES"
+
+        {
+          echo "output_dir=$OUT"
+          echo "rendered=$rendered"
+          echo "links<<TFREPORT_DIAGRAM_LINKS"
+          printf '%s' "$links"
+          echo "TFREPORT_DIAGRAM_LINKS"
+        } >> "$GITHUB_OUTPUT"
+        echo "tfreport-diagram: rendered $rendered report(s) into $OUT"
+
+    - name: Upload diagrams
+      if: ${{ inputs.png == 'true' && steps.render.outputs.rendered != '0' }}
+      uses: actions/upload-artifact@v6
+      with:
+        name: ${{ inputs.artifact-name }}
+        path: ${{ steps.render.outputs.output_dir }}
+        if-no-files-found: ignore

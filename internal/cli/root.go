@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -34,6 +35,7 @@ var (
 	flagPreserve         []string
 	flagChangedOnly      bool // deprecated: plain no-ops are excluded by default
 	flagIncludeNoOp      bool
+	flagDiagramView      string
 	flagQuiet            bool
 	flagPreviousBodyFile string
 )
@@ -74,6 +76,7 @@ func init() {
 	rootCmd.Flags().StringVar(&flagLabel, "label", "", "subscription/environment label (stored in JSON export)")
 	rootCmd.Flags().StringArrayVar(&flagCustom, "custom", nil, "custom key=value metadata (repeatable). Accessible in templates as {{ $r.Custom.<key> }}")
 	rootCmd.Flags().StringArrayVar(&flagPreserve, "preserve", nil, "attribute path to preserve on each resource (repeatable). Dotted paths walk nested maps. Sensitive-marked attrs are never preserved. Accessible as {{ $rc.Preserved.<path> }}")
+	rootCmd.Flags().StringVar(&flagDiagramView, "diagram-view", "", "plan diagram view for this run: overview, in_context or changes_only (overrides output.diagram.view)")
 	rootCmd.Flags().BoolVar(&flagIncludeNoOp, "include-noop", false, "keep plain no-ops (resources with nothing to change) in the report; excluded by default")
 	rootCmd.Flags().BoolVar(&flagChangedOnly, "changed-only", false, "deprecated: plain no-ops are now excluded by default; this flag does nothing")
 	rootCmd.Flags().BoolVarP(&flagQuiet, "quiet", "q", false, "suppress non-essential output")
@@ -97,6 +100,9 @@ func run(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("loading config: %w", err)
 	}
 	if err := checkNoOpFlags(os.Stderr, flagChangedOnly, flagIncludeNoOp); err != nil {
+		return err
+	}
+	if err := applyDiagramView(&cfg, flagDiagramView); err != nil {
 		return err
 	}
 	if keys := cfg.UnknownImpactDefaultKeys(); len(keys) > 0 {
@@ -231,6 +237,9 @@ func configureTemplateFormatter(
 		NoteResolver:           cfg.AttributeNoteResolver(),
 		ModuleTypeDescriptions: moduleTypeDescriptions,
 		TextBudget:             budget,
+		DiagramBudget:          &blocks.TextPlanBudget{Remaining: blocks.DiagramBudgetFor(tf.Target)},
+		ResourceIcons:          diagramIcons(cfg, append([]*core.Report{report}, reports...)...),
+		ModuleTypeIcons:        cfg.ModuleTypeEraserIcons(),
 		ConfigDir:              configDir,
 		PriorRegions:           priorRegions,
 	}
@@ -392,7 +401,107 @@ func outputOptions(out config.OutputConfig) blocks.OutputOptions {
 		ChangedAttrsDisplay:   out.ChangedAttrsDisplay,
 		CollapseUnchanged:     out.CollapseUnchanged,
 		UnchangedContext:      out.UnchangedContext,
+		Diagram:               diagramOptions(out.Diagram),
 	}
+}
+
+// diagramOptions resolves output.diagram onto the documented defaults.
+func diagramOptions(d config.DiagramConfig) blocks.DiagramOptions {
+	o := blocks.DefaultDiagramOptions()
+	if d.Enabled != nil {
+		o.Enabled = *d.Enabled
+	}
+	if d.View != "" {
+		o.View = d.View
+	}
+	if d.Format != "" {
+		o.Format = d.Format
+	}
+	if d.Direction != "" {
+		o.Direction = d.Direction
+	}
+	if d.GroupSameTypeAbove != nil {
+		o.GroupSameTypeAbove = *d.GroupSameTypeAbove
+	}
+	if d.Neighbors != nil {
+		o.Neighbors = *d.Neighbors
+	}
+	if d.Imports != "" {
+		o.Imports = d.Imports
+	}
+	return o
+}
+
+// diagramIcons maps resource type → Eraser icon. Sources, in order:
+// presets named in config; then the built-in preset of every provider whose
+// resources appear in the reports (azurerm_* → azurerm), so icons follow
+// the resource's own type with no config; then resources.<type>.icon
+// overrides, which always win.
+func diagramIcons(cfg config.Config, reports ...*core.Report) map[string]string {
+	icons := map[string]string{}
+	add := func(p *presets.Preset) {
+		for t, ic := range presets.EraserIcons(p) {
+			if _, seen := icons[t]; !seen {
+				icons[t] = ic
+			}
+		}
+	}
+	loaded := map[string]bool{}
+	for _, name := range cfg.Presets {
+		if p, err := presets.Load(name); err == nil && p != nil {
+			add(p)
+			loaded[name] = true
+		}
+	}
+	for _, provider := range reportProviders(reports...) {
+		if loaded[provider] {
+			continue
+		}
+		if p, err := presets.Load(provider); err == nil && p != nil {
+			add(p)
+			loaded[provider] = true
+		}
+	}
+	for t, ic := range cfg.ResourceEraserIcons() {
+		icons[t] = ic
+	}
+	return icons
+}
+
+// reportProviders returns the provider prefixes ("azurerm", "aws", …) of
+// every resource type in the reports, including unchanged types recorded
+// in the topology. Sorted, deduplicated.
+func reportProviders(reports ...*core.Report) []string {
+	seen := map[string]bool{}
+	note := func(resourceType string) {
+		resourceType = strings.TrimPrefix(resourceType, "data.")
+		if i := strings.IndexByte(resourceType, '_'); i > 0 {
+			seen[resourceType[:i]] = true
+		}
+	}
+	for _, r := range reports {
+		if r == nil {
+			continue
+		}
+		for _, mg := range r.ModuleGroups {
+			for _, rc := range mg.Changes {
+				note(rc.ResourceType)
+			}
+		}
+		if r.Topology != nil {
+			for _, c := range r.Topology.Calls {
+				for k := range c.Unchanged {
+					note(k)
+				}
+			}
+		}
+	}
+	out := make([]string, 0, len(seen))
+	for p := range seen {
+		out = append(out, p)
+	}
+	sort.Strings(out)
+	return out
 }
 
 func stepSummaryBudgetBytes(out config.OutputConfig) int {
@@ -457,6 +566,29 @@ func loadReport(path string) (*core.Report, error) {
 		core.FilterReportable(report)
 	}
 	return report, nil
+}
+
+// applyDiagramView applies --diagram-view to the global diagram config and
+// every target override, so it wins everywhere for this run.
+func applyDiagramView(cfg *config.Config, view string) error {
+	if view == "" {
+		return nil
+	}
+	switch view {
+	case "overview", "in_context", "changes_only":
+	default:
+		return fmt.Errorf("--diagram-view: unknown view %q (valid: overview, in_context, changes_only)", view)
+	}
+	cfg.Output.Diagram.View = view
+	for name, tc := range cfg.Output.Targets {
+		if tc.Diagram != nil {
+			d := *tc.Diagram
+			d.View = view
+			tc.Diagram = &d
+			cfg.Output.Targets[name] = tc
+		}
+	}
+	return nil
 }
 
 // checkNoOpFlags validates the no-op flags: --changed-only is deprecated

@@ -43,6 +43,8 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: python3 scripts/test_gh_api.py
+      - run: python3 scripts/test_eraser_render.py
+      - run: python3 scripts/test_diagram_demo.py
 
   unit-bats:
     name: Unit / bats (parse-*.sh)
@@ -363,6 +365,43 @@ jobs:
           [ "$bytes" -gt 500 ] || { echo "FAIL: only $bytes bytes" >&2; exit 1; }
           grep -q 'rm-alpha' "$RUNNER_TEMP/rm.md" || { echo "FAIL: rm-alpha label missing" >&2; exit 1; }
           grep -q 'rm-bravo' "$RUNNER_TEMP/rm.md" || { echo "FAIL: rm-bravo label missing" >&2; exit 1; }
+
+  action-diagram:
+    name: Action smoke / diagram (no token — Eraser code only)
+    runs-on: ubuntu-latest
+    needs: [unit-go, unit-bats]
+    env:
+      TFREPORT_SKIP_INSTALL: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Build + install from source
+        run: |
+          go build -o tfreport ./cmd/tfreport
+          sudo mv tfreport /usr/local/bin/tfreport
+          sudo chmod +x /usr/local/bin/tfreport
+      - name: Export reports (one with changes, one empty)
+        run: |
+          tfreport -q --plan-file testdata/diagram_plan.json --label dg-alpha --target json > "$RUNNER_TEMP/dg-alpha.json"
+          echo '{"format_version":"1.2","resource_changes":[],"configuration":{"root_module":{}}}' > "$RUNNER_TEMP/empty.json"
+          tfreport -q --plan-file "$RUNNER_TEMP/empty.json" --label dg-empty --target json > "$RUNNER_TEMP/dg-empty.json"
+      - id: diagram
+        uses: ./.github/action/diagram
+        with:
+          report-files: |
+            ${{ runner.temp }}/dg-alpha.json
+            ${{ runner.temp }}/dg-empty.json
+          view: overview
+          output-dir: ${{ runner.temp }}/diagrams
+      - name: Assert code written, empty report skipped, nothing rendered
+        env:
+          RENDERED: ${{ steps.diagram.outputs.rendered }}
+        run: |
+          grep -q '^// tfreport plan diagram (overview)' "$RUNNER_TEMP/diagrams/dg-alpha.eraser" || { echo "FAIL: no Eraser code for dg-alpha" >&2; exit 1; }
+          [ ! -e "$RUNNER_TEMP/diagrams/dg-empty.eraser" ] || { echo "FAIL: empty report not skipped" >&2; exit 1; }
+          [ "$RENDERED" = "0" ] || { echo "FAIL: rendered=$RENDERED without a token" >&2; exit 1; }
 
   action-tf-smoke:
     name: "Action smoke / terraform (plan: input branch)"

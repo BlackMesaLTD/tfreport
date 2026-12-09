@@ -1,6 +1,10 @@
 package presets
 
-import "testing"
+import (
+	"encoding/json"
+	"os"
+	"testing"
+)
 
 func TestLoadBuiltinAzurerm(t *testing.T) {
 	p, err := Load("azurerm")
@@ -196,5 +200,71 @@ func TestDescriptionResolverMultiplePresets(t *testing.T) {
 	// Falls through to second preset
 	if desc := resolver("azurerm_subnet", "tags"); desc != "A mapping of tags." {
 		t.Errorf("tags desc = %q, want %q", desc, "A mapping of tags.")
+	}
+}
+
+func TestEraserIcons_SeededNetworkTypes(t *testing.T) {
+	p, err := Load("azurerm")
+	if err != nil {
+		t.Fatal(err)
+	}
+	icons := EraserIcons(p)
+	want := map[string]string{
+		"azurerm_virtual_network":         "azure-virtual-networks",
+		"azurerm_subnet":                  "azure-subnet",
+		"azurerm_network_security_group":  "azure-network-security-groups",
+		"azurerm_route_table":             "azure-route-tables",
+		"azurerm_virtual_network_peering": "azure-peerings",
+		"azurerm_private_endpoint":        "azure-private-endpoints",
+		"azurerm_virtual_network_gateway": "azure-virtual-network-gateways",
+		"azurerm_public_ip":               "azure-public-ip-addresses",
+		"azurerm_resource_group":          "azure-resource-groups",
+		"azurerm_network_security_rule":   "azure-network-security-groups",
+		"azurerm_network_interface":       "azure-network-interfaces",
+		"azurerm_key_vault":               "azure-key-vaults",
+		"azurerm_linux_virtual_machine":   "azure-virtual-machine",
+	}
+	for typ, icon := range want {
+		if icons[typ] != icon {
+			t.Errorf("%s: icon %q, want %q", typ, icons[typ], icon)
+		}
+	}
+	// Only names confirmed on Eraser's icon reference ship. These were not
+	// confirmed (and Eraser has no private-DNS-zone icon), so they have none.
+	for _, typ := range []string{"azurerm_firewall", "azurerm_private_dns_zone"} {
+		if ic, ok := icons[typ]; ok {
+			t.Errorf("%s: unconfirmed icon %q shipped", typ, ic)
+		}
+	}
+	first := &Preset{Resources: map[string]ResourcePreset{"x": {Icon: &IconPreset{Eraser: "a"}}}}
+	second := &Preset{Resources: map[string]ResourcePreset{"x": {Icon: &IconPreset{Eraser: "b"}}, "y": {}}}
+	got := EraserIcons(first, second)
+	if got["x"] != "a" || len(got) != 1 {
+		t.Errorf("first preset should win and empty icons be skipped: %v", got)
+	}
+}
+
+// Every resource type in the Azure diagram fixture must have a shipped icon,
+// so the Eraser demo draws an icon on every resource.
+func TestEraserIcons_CoverDiagramAzureFixture(t *testing.T) {
+	data, err := os.ReadFile("../../testdata/diagram_azure_plan.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var plan struct {
+		ResourceChanges []struct {
+			Mode string `json:"mode"`
+			Type string `json:"type"`
+		} `json:"resource_changes"`
+	}
+	if err := json.Unmarshal(data, &plan); err != nil {
+		t.Fatal(err)
+	}
+	p, _ := Load("azurerm")
+	icons := EraserIcons(p)
+	for _, rc := range plan.ResourceChanges {
+		if rc.Mode == "managed" && icons[rc.Type] == "" {
+			t.Errorf("%s has no icon", rc.Type)
+		}
 	}
 }

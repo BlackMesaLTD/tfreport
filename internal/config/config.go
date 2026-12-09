@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 )
@@ -55,7 +56,15 @@ func Parse(data []byte) (Config, error) {
 
 // validate enforces cross-field constraints on the parsed config.
 func validate(cfg Config) error {
+	if err := validateDiagram("output.diagram", cfg.Output.Diagram); err != nil {
+		return err
+	}
 	for name, tc := range cfg.Output.Targets {
+		if tc.Diagram != nil {
+			if err := validateDiagram("output.targets."+name+".diagram", *tc.Diagram); err != nil {
+				return err
+			}
+		}
 		if tc.Template != "" && tc.TemplateFile != "" {
 			return fmt.Errorf("output.targets.%s: template and template_file are mutually exclusive", name)
 		}
@@ -66,6 +75,37 @@ func validate(cfg Config) error {
 		if len(tc.Sections.Show) > 0 && len(tc.Sections.Hide) > 0 {
 			return fmt.Errorf("output.targets.%s: sections.show and sections.hide are mutually exclusive", name)
 		}
+	}
+	return nil
+}
+
+// validateDiagram checks the enumerated diagram settings.
+func validateDiagram(where string, d DiagramConfig) error {
+	check := func(field, val string, valid ...string) error {
+		if val == "" {
+			return nil
+		}
+		for _, v := range valid {
+			if val == v {
+				return nil
+			}
+		}
+		return fmt.Errorf("%s.%s: unknown value %q (valid: %s)", where, field, val, strings.Join(valid, ", "))
+	}
+	if err := check("view", d.View, "overview", "in_context", "changes_only"); err != nil {
+		return err
+	}
+	if err := check("format", d.Format, "mermaid", "eraser"); err != nil {
+		return err
+	}
+	if err := check("imports", d.Imports, "grouped", "each", "hidden"); err != nil {
+		return err
+	}
+	if err := check("direction", d.Direction, "LR", "RL", "TB", "BT"); err != nil {
+		return err
+	}
+	if d.GroupSameTypeAbove != nil && *d.GroupSameTypeAbove < 0 {
+		return fmt.Errorf("%s.group_same_type_above: must be >= 0", where)
 	}
 	return nil
 }
