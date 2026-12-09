@@ -1,12 +1,14 @@
 // tfreport plan diagram (changes_only)
 direction right
-m_module_bootstrap_e810f1 [label: "bootstrap", color: "#bdbdbd"]
-m_module_monitor_ed04b5 [label: "monitor", color: "#bdbdbd"]
-m_module_peering_78f9e3 [label: "peering", color: "#bdbdbd"]
-m_module_rt_custom_b70113 [label: "rt_custom", color: "#bdbdbd"]
-m_module_vm_0dd19e [label: "vm · 3 instances", color: "#bdbdbd"]
-m_module_vnet_824ad2 [label: "⚠️ vnet", color: "#b58900"] {
-  n_vnet_managed_module_vnet_bb6adb [label: "⚠️ nsg app · NSG rule extra https", icon: azure-network-security-groups, color: "#b58900"]
+m_module_bootstrap_e810f1 [label: "bootstrap", icon: terraform, color: "#bdbdbd"]
+m_module_monitor_ed04b5 [label: "monitor", icon: terraform, color: "#bdbdbd"]
+m_module_peering_78f9e3 [label: "peering", icon: terraform, color: "#bdbdbd"]
+m_module_rt_custom_b70113 [label: "rt_custom", icon: terraform, color: "#bdbdbd"]
+m_module_vm_0dd19e [label: "vm · 3 instances", icon: terraform, color: "#bdbdbd"]
+m_module_vnet_824ad2 [label: "⚠️ vnet", icon: terraform, color: "#b58900"] {
+  w_n_vnet_managed_module_vnet_bb6adb [label: "⚠️ nsg app · NSG rule extra https", color: "#b58900"] {
+    n_vnet_managed_module_vnet_bb6adb [label: "NSG rule", icon: azure-network-security-groups, color: "#b58900"]
+  }
 }
 m_module_bootstrap_e810f1 --> m_module_rt_custom_b70113: resource_group
 m_module_bootstrap_e810f1 --> m_module_vm_0dd19e: resource_group

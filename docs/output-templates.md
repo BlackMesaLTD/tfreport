@@ -717,7 +717,10 @@ every changed node and module leads its title with that change's emoji; a
 Terraform-only change on top of it follows as a badge (`⚠️📥 key vault` =
 updated and imported). A module takes the colour and emoji of its worst
 change; unchanged ones carry no emoji. Mermaid and Eraser use the same hex
-colours. `for_each` keys
+colours. In Eraser, where an icon has no filled box behind it, each changed
+resource sits in its own coloured container (title on the container, the
+icon captioned with its type), and module containers carry the `terraform`
+icon unless config sets a module-type icon. `for_each` keys
 read `app`, `count` indexes `#2`. A whole module renamed by `moved {}` reads
 `spoke — renamed from spoke_old`. Modules leaving Terraform (deleted, or
 `removed {}`) have no configuration and sit in a **Leaving Terraform** group.

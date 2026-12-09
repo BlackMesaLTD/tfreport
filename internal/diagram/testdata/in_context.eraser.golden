@@ -1,32 +1,56 @@
 // tfreport plan diagram (in_context)
 direction right
-m_module_972265 [label: "⚠️ root module", color: "#b58900"] {
-  n_managed_terraform_data_157123 [label: "⚠️📥 terraform data imported_kv", color: "#b58900"]
-  n_managed_terraform_data_3627c0 [label: "📥 terraform data imported_rt", color: "#6a1b9a"]
+m_module_972265 [label: "⚠️ root module", icon: terraform, color: "#b58900"] {
+  w_n_managed_terraform_data_157123 [label: "⚠️📥 terraform data imported_kv", color: "#b58900"] {
+    n_managed_terraform_data_157123 [label: "terraform data", color: "#b58900"]
+  }
+  w_n_managed_terraform_data_3627c0 [label: "📥 terraform data imported_rt", color: "#6a1b9a"] {
+    n_managed_terraform_data_3627c0 [label: "terraform data", color: "#6a1b9a"]
+  }
   n_unchanged_terraform_dat_6a38f3 [label: "1 terraform data unchanged", color: "#bdbdbd"]
 }
-m_module_bootstrap_e810f1 [label: "↪️ bootstrap", color: "#1565c0"] {
-  n_bootstrap_managed_module_89fe6b [label: "↪️ terraform data resource_group", color: "#1565c0"]
+m_module_bootstrap_e810f1 [label: "↪️ bootstrap", icon: terraform, color: "#1565c0"] {
+  w_n_bootstrap_managed_module_89fe6b [label: "↪️ terraform data resource_group", color: "#1565c0"] {
+    n_bootstrap_managed_module_89fe6b [label: "terraform data", color: "#1565c0"]
+  }
 }
-m_module_monitor_ed04b5 [label: "monitor", color: "#bdbdbd"]
-m_module_nsg_e7fd47 [label: "❗ nsg · 2 instances", color: "#c62828"] {
-  n_nsg_managed_module_nsg_a_17b15d [label: "❗ app · terraform data assoc #0", color: "#c62828"]
-  n_nsg_managed_module_nsg_d_337484 [label: "❗ data · terraform data assoc #0", color: "#c62828"]
-  n_nsg_managed_module_nsg_a_032006 [label: "⚠️ app · terraform data nsg", color: "#b58900"]
-  n_nsg_managed_module_nsg_d_1659ad [label: "⚠️ data · terraform data nsg", color: "#b58900"]
+m_module_monitor_ed04b5 [label: "monitor", icon: terraform, color: "#bdbdbd"]
+m_module_nsg_e7fd47 [label: "❗ nsg · 2 instances", icon: terraform, color: "#c62828"] {
+  w_n_nsg_managed_module_nsg_a_17b15d [label: "❗ app · terraform data assoc #0", color: "#c62828"] {
+    n_nsg_managed_module_nsg_a_17b15d [label: "terraform data", color: "#c62828"]
+  }
+  w_n_nsg_managed_module_nsg_d_337484 [label: "❗ data · terraform data assoc #0", color: "#c62828"] {
+    n_nsg_managed_module_nsg_d_337484 [label: "terraform data", color: "#c62828"]
+  }
+  w_n_nsg_managed_module_nsg_a_032006 [label: "⚠️ app · terraform data nsg", color: "#b58900"] {
+    n_nsg_managed_module_nsg_a_032006 [label: "terraform data", color: "#b58900"]
+  }
+  w_n_nsg_managed_module_nsg_d_1659ad [label: "⚠️ data · terraform data nsg", color: "#b58900"] {
+    n_nsg_managed_module_nsg_d_1659ad [label: "terraform data", color: "#b58900"]
+  }
 }
-m_module_spoke_60e663 [label: "↪️ spoke — renamed from spoke_old", color: "#1565c0"] {
-  n_spoke_managed_module_spo_234293 [label: "↪️ app · terraform data subnet", color: "#1565c0"]
-  n_spoke_managed_module_spo_b72d6f [label: "↪️ app · terraform data vnet", color: "#1565c0"]
+m_module_spoke_60e663 [label: "↪️ spoke — renamed from spoke_old", icon: terraform, color: "#1565c0"] {
+  w_n_spoke_managed_module_spo_234293 [label: "↪️ app · terraform data subnet", color: "#1565c0"] {
+    n_spoke_managed_module_spo_234293 [label: "terraform data", color: "#1565c0"]
+  }
+  w_n_spoke_managed_module_spo_b72d6f [label: "↪️ app · terraform data vnet", color: "#1565c0"] {
+    n_spoke_managed_module_spo_b72d6f [label: "terraform data", color: "#1565c0"]
+  }
 }
-m_module_vnet_824ad2 [label: "🔁 vnet", color: "#c62828"] {
-  n_vnet_managed_module_vnet_cf8cad [label: "🔁 terraform data gateway", color: "#c62828"]
-  n_vnet_managed_module_vnet_332fca [label: "✅ subnets · terraform data subnet #2", color: "#2e7d32"]
+m_module_vnet_824ad2 [label: "🔁 vnet", icon: terraform, color: "#c62828"] {
+  w_n_vnet_managed_module_vnet_cf8cad [label: "🔁 terraform data gateway", color: "#c62828"] {
+    n_vnet_managed_module_vnet_cf8cad [label: "terraform data", color: "#c62828"]
+  }
+  w_n_vnet_managed_module_vnet_332fca [label: "✅ subnets · terraform data subnet #2", color: "#2e7d32"] {
+    n_vnet_managed_module_vnet_332fca [label: "terraform data", color: "#2e7d32"]
+  }
   n_vnet_unchanged_terraform_4bc426 [label: "3 terraform datas unchanged", color: "#bdbdbd"]
 }
 leaving_terraform [label: "📤 Leaving Terraform", color: "#6d4c41"] {
-  m_module_legacy_f5c7e0 [label: "📤 legacy", color: "#6d4c41"] {
-    n_legacy_managed_module_le_a16e17 [label: "📤 terraform data peering", color: "#6d4c41"]
+  m_module_legacy_f5c7e0 [label: "📤 legacy", icon: terraform, color: "#6d4c41"] {
+    w_n_legacy_managed_module_le_a16e17 [label: "📤 terraform data peering", color: "#6d4c41"] {
+      n_legacy_managed_module_le_a16e17 [label: "terraform data", color: "#6d4c41"]
+    }
   }
 }
 m_module_bootstrap_e810f1 --> m_module_vnet_824ad2: rg_name

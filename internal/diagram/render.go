@@ -154,6 +154,9 @@ func eraserProps(label string, k Kind, icon string) string {
 	return "[" + strings.Join(props, ", ") + "]"
 }
 
+// wrapperID names the Eraser container around a changed resource node.
+func wrapperID(nodeID string) string { return "w_" + nodeID }
+
 // Eraser renders a cloud-architecture diagram. Node names are the stable
 // IDs; the reader-facing text is the `label` property.
 func Eraser(g Graph, direction string) string {
@@ -167,7 +170,21 @@ func Eraser(g Graph, direction string) string {
 		}
 		fmt.Fprintf(&b, "%s%s %s {\n", indent, grp.ID, eraserProps(grp.Title(), grp.Kind, grp.Icon))
 		for _, n := range grp.Nodes {
-			fmt.Fprintf(&b, "%s  %s %s\n", indent, n.ID, eraserProps(n.Title(), n.Kind, n.Icon))
+			if n.Kind == KindUnchanged {
+				fmt.Fprintf(&b, "%s  %s %s\n", indent, n.ID, eraserProps(n.Title(), n.Kind, n.Icon))
+				continue
+			}
+			// An icon node has no filled backdrop in Eraser, so its colour
+			// barely shows. A changed resource sits in its own coloured
+			// container carrying the title; the icon inside is captioned
+			// with its type.
+			fmt.Fprintf(&b, "%s  %s %s {\n", indent, wrapperID(n.ID), eraserProps(n.Title(), n.Kind, ""))
+			caption := n.Type
+			if caption == "" {
+				caption = n.Label
+			}
+			fmt.Fprintf(&b, "%s    %s %s\n", indent, n.ID, eraserProps(caption, n.Kind, n.Icon))
+			fmt.Fprintf(&b, "%s  }\n", indent)
 		}
 		fmt.Fprintf(&b, "%s}\n", indent)
 	}

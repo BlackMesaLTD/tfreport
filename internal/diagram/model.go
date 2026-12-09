@@ -112,6 +112,7 @@ type Node struct {
 	ID     string
 	Label  string
 	Marker string // change emoji + state-op badges, drawn before the label ("" = unchanged)
+	Type   string // resource type as the reader knows it ("NSG rule", "4 NSG rules") — the icon's caption when the title sits on a wrapper
 	Kind   Kind
 	Icon   string // Eraser icon name ("" = none)
 }
@@ -434,7 +435,8 @@ func buildNodes(top string, rcs []core.ResourceChange, o Options) (nodes []Node,
 			if k.kind == KindImport {
 				label += " imported"
 			}
-			nodes = append(nodes, Node{ID: nodeID(top, string(k.kind), k.mode, k.typ), Label: label, Marker: marker(k.kind, sortedSet(b.badges)), Kind: k.kind, Icon: icon})
+			nodes = append(nodes, Node{ID: nodeID(top, string(k.kind), k.mode, k.typ), Label: label, Marker: marker(k.kind, sortedSet(b.badges)),
+				Type: plural(typeDisplay(k.mode, k.typ, o.DisplayNames)), Kind: k.kind, Icon: icon})
 			continue
 		}
 		sort.Slice(b.rcs, func(i, j int) bool { return b.rcs[i].Address < b.rcs[j].Address })
@@ -444,6 +446,7 @@ func buildNodes(top string, rcs []core.ResourceChange, o Options) (nodes []Node,
 				ID:     nodeID(top, rc.Mode, rc.Address, rc.DeposedKey),
 				Label:  resourceLabel(rc, o.DisplayNames),
 				Marker: marker(k.kind, badges),
+				Type:   typeDisplay(rc.Mode, rc.ResourceType, o.DisplayNames),
 				Kind:   k.kind,
 				Icon:   icon,
 			})
@@ -527,11 +530,17 @@ func wholeModuleRename(top string, rcs []core.ResourceChange) string {
 	return from
 }
 
+// DefaultModuleIcon is the Eraser icon for a module container with no
+// configured module-type icon (and for the root module).
+const DefaultModuleIcon = "terraform"
+
 func moduleIcon(r *core.Report, top string, o Options) string {
-	if top == "" || len(o.ModuleIcons) == 0 {
-		return ""
+	if top != "" && len(o.ModuleIcons) > 0 {
+		if ic := o.ModuleIcons[core.ResolveModuleType(top, r.ModuleSources, top)]; ic != "" {
+			return ic
+		}
 	}
-	return o.ModuleIcons[core.ResolveModuleType(top, r.ModuleSources, top)]
+	return DefaultModuleIcon
 }
 
 // --- labels -------------------------------------------------------------

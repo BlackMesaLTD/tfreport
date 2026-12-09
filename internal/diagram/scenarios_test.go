@@ -99,7 +99,16 @@ func TestScenarioParity(t *testing.T) {
 					}
 				}
 				for _, n := range grp.Nodes {
-					if !strings.Contains(er, n.ID+" [label: \""+eraserText(n.Title())+"\"") {
+					// Eraser: a changed node's title sits on its wrapper,
+					// the icon inside is captioned with its type.
+					erTitle := n.ID + " [label: \"" + eraserText(n.Title()) + "\""
+					if n.Kind != KindUnchanged {
+						erTitle = wrapperID(n.ID) + " [label: \"" + eraserText(n.Title()) + "\""
+						if !strings.Contains(er, n.ID+" [label: \""+eraserText(n.Type)+"\"") {
+							t.Errorf("%s/%s: Eraser node %s not captioned %q", name, v, n.ID, n.Type)
+						}
+					}
+					if !strings.Contains(er, erTitle) {
 						t.Errorf("%s/%s: Eraser node %s missing or retitled", name, v, n.ID)
 					}
 					if !strings.Contains(mm, n.ID+"[\""+mermaidEscape(n.Title())+"\"]") {

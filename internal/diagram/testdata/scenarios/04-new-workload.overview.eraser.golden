@@ -1,11 +1,11 @@
 // tfreport plan diagram (overview)
 direction right
-m_module_bootstrap_e810f1 [label: "bootstrap", color: "#bdbdbd"]
-m_module_monitor_ed04b5 [label: "monitor", color: "#bdbdbd"]
-m_module_peering_78f9e3 [label: "✅ peering · 2 instances", color: "#2e7d32"]
-m_module_rt_custom_b70113 [label: "✅ rt_custom", color: "#2e7d32"]
-m_module_vm_0dd19e [label: "✅ vm · 4 instances", color: "#2e7d32"]
-m_module_vnet_824ad2 [label: "✅ vnet", color: "#2e7d32"]
+m_module_bootstrap_e810f1 [label: "bootstrap", icon: terraform, color: "#bdbdbd"]
+m_module_monitor_ed04b5 [label: "monitor", icon: terraform, color: "#bdbdbd"]
+m_module_peering_78f9e3 [label: "✅ peering · 2 instances", icon: terraform, color: "#2e7d32"]
+m_module_rt_custom_b70113 [label: "✅ rt_custom", icon: terraform, color: "#2e7d32"]
+m_module_vm_0dd19e [label: "✅ vm · 4 instances", icon: terraform, color: "#2e7d32"]
+m_module_vnet_824ad2 [label: "✅ vnet", icon: terraform, color: "#2e7d32"]
 m_module_bootstrap_e810f1 --> m_module_rt_custom_b70113: resource_group
 m_module_bootstrap_e810f1 --> m_module_vm_0dd19e: resource_group
 m_module_bootstrap_e810f1 --> m_module_vnet_824ad2: bootstrap, subnets

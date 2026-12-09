@@ -209,6 +209,55 @@ func TestMermaid_LeavingContainerClassed(t *testing.T) {
 	}
 }
 
+// Eraser icon nodes have no filled backdrop, so a changed resource sits in
+// its own coloured container; unchanged ones stay bare icons.
+func TestEraser_ChangedNodesWrapped(t *testing.T) {
+	g := Build(fixtureReport(t), Options{View: ViewInContext, GroupSameTypeAbove: 3, Neighbors: true,
+		DisplayNames: map[string]string{"terraform_data": "data"}})
+	out := Eraser(g, "LR")
+	var changed, unchanged int
+	for _, grp := range g.Groups {
+		for _, n := range grp.Nodes {
+			if n.Kind == KindUnchanged {
+				unchanged++
+				if strings.Contains(out, wrapperID(n.ID)) {
+					t.Errorf("unchanged node %s is wrapped", n.ID)
+				}
+				continue
+			}
+			changed++
+			colour := n.Kind.Style().Stroke
+			wrap := wrapperID(n.ID) + ` [label: "` + eraserText(n.Title()) + `", color: "` + colour + `"] {`
+			if !strings.Contains(out, wrap) {
+				t.Errorf("changed node %s not wrapped: want %q", n.ID, wrap)
+			}
+		}
+	}
+	if changed == 0 || unchanged == 0 {
+		t.Fatalf("fixture should have both changed (%d) and unchanged (%d) nodes", changed, unchanged)
+	}
+}
+
+// Module containers carry the Terraform icon unless config names one.
+func TestModuleIcon_DefaultTerraform(t *testing.T) {
+	g := Build(fixtureReport(t), Defaults())
+	for _, grp := range g.Groups {
+		if grp.Icon != DefaultModuleIcon {
+			t.Errorf("group %q icon %q, want %q", grp.Label, grp.Icon, DefaultModuleIcon)
+		}
+	}
+	r := fixtureReport(t)
+	o := Defaults()
+	o.ModuleIcons = map[string]string{"vnet": "azure-virtual-networks"}
+	g = Build(r, o)
+	if vnet, _ := groupByLabel(g, "vnet"); vnet.Icon != "azure-virtual-networks" {
+		t.Errorf("configured module icon ignored: %q", vnet.Icon)
+	}
+	if !strings.Contains(Eraser(g, "LR"), "icon: terraform") {
+		t.Error("Eraser output lacks the terraform icon")
+	}
+}
+
 var eraserNamedColour = regexp.MustCompile(`color: [a-z]`)
 var eraserColourProp = regexp.MustCompile(`, color: "#[0-9a-f]{6}"`)
 
